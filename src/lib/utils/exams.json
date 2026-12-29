@@ -1,0 +1,542 @@
+{
+	"version": 1,
+	"academicYear": null,
+	"sessionLabel": null,
+	"note": "Result template scaffold transcribed from the Saint James School sample report cards. Set academicYear / sessionLabel for the current session (samples show 'ACADEMIC SESSION 2025 – 2026'). maxMarks values are the transcribed sample values; a per-class config form can fill or override them (save overrides to Firestore, e.g. exam_configs/{classKey}). II, IV, VII and VIII have no transcribed template yet. No calculations are implemented yet.",
+	"header": {
+		"school": "SAINT JAMES SCHOOL",
+		"location": "PAURI GARHWAL (U.K)",
+		"title": "ANNUAL PROGRESS REPORT",
+		"studentInfoFields": ["NAME", "ADM NO", "FATHER'S NAME", "MOTHER'S NAME"]
+	},
+	"footer": {
+		"dateLabel": "DATE:"
+	},
+	"gradeScale": [
+		{ "minPercent": 91, "maxPercent": 100, "grade": "A+" },
+		{ "minPercent": 81, "maxPercent": 90, "grade": "A" },
+		{ "minPercent": 71, "maxPercent": 80, "grade": "B+" },
+		{ "minPercent": 61, "maxPercent": 70, "grade": "B" },
+		{ "minPercent": 51, "maxPercent": 60, "grade": "C+" },
+		{ "minPercent": 41, "maxPercent": 50, "grade": "C" },
+		{ "minPercent": 33, "maxPercent": 40, "grade": "D" },
+		{ "minPercent": 0, "maxPercent": 32, "grade": "E" }
+	],
+	"specialStatuses": ["ML"],
+	"summaryRows": ["RESULT", "RANK", "PERCENTAGE", "ATTENDANCE", "TEACHER'S REMARKS"],
+	"denominatorFlags": [
+		{
+			"class": "III",
+			"printed": "903/1360",
+			"componentSumPerSubject": 200,
+			"expectedFor8MarksSubjects": 1600,
+			"note": "Printed denominator does not match 8 marks subjects x 200. Confirm before using for percentage."
+		},
+		{
+			"class": "V",
+			"printed": "1409/1800",
+			"componentSumPerSubject": 200,
+			"expectedFor8MarksSubjects": 1600,
+			"note": "Printed denominator does not match 8 marks subjects x 200. Confirm before using for percentage."
+		}
+	],
+	"layouts": {
+		"kg": {
+			"signatures": ["CLASS TEACHER'S SIGN", "PRINCIPAL'S SIGN", "PARENT'S SIGN"],
+			"abbreviations": {
+				"H.W": "HOMEWORK",
+				"C.N": "COPY NEATNESS"
+			},
+			"computedColumns": ["TOTAL", "GRAND TOTAL"]
+		},
+		"primary": {
+			"signatures": ["CLASS TEACHER", "PRINCIPAL'S SIGN", "PARENT'S SIGN"],
+			"sections": ["studentProfile", "achievementInActivity"],
+			"computedColumns": ["TERM-I TOTAL", "TERM-II TOTAL", "GRAND TOTAL"]
+		}
+	},
+	"commonLists": {
+		"kgCoScholastic": [
+			"englishOral",
+			"englishRhymes",
+			"hindiOral",
+			"hindiRhymes",
+			"mathsOral",
+			"classPerformance",
+			"wellDressup",
+			"drawing",
+			"pt",
+			"worksheetActivity"
+		],
+		"kgCoScholasticWithGs": [
+			"englishOral",
+			"englishRhymes",
+			"hindiOral",
+			"hindiRhymes",
+			"mathsOral",
+			"gsOral",
+			"classPerformance",
+			"wellDressup",
+			"drawing",
+			"pt",
+			"worksheetActivity"
+		],
+		"studentProfile": [
+			"neatTidy",
+			"hardworking",
+			"obedientTruthful",
+			"respectsAuthorities",
+			"cooperates"
+		],
+		"achievementInActivity": [
+			"physicalExercise",
+			"fieldEvents",
+			"reading",
+			"currentEvents",
+			"performanceInClass",
+			"goodValues",
+			"handicraft",
+			"creativity",
+			"socialService"
+		]
+	},
+	"subjects": {
+		"english": { "label": "ENGLISH", "type": "marks" },
+		"hindi": { "label": "HINDI", "type": "marks" },
+		"maths": { "label": "MATHS", "type": "marks" },
+		"gs": { "label": "G.S", "type": "marks" },
+		"englishLiterature": { "label": "ENGLISH LITERATURE", "type": "marks" },
+		"englishLanguage": { "label": "ENGLISH LANGUAGE", "type": "marks" },
+		"evs": { "label": "EVS", "type": "marks" },
+		"computer": { "label": "COMPUTER", "type": "marks" },
+		"gk": { "label": "G.K", "type": "marks" },
+		"sanskrit": { "label": "SANSKRIT", "type": "marks" },
+		"socialScience": { "label": "SOCIAL SCIENCE", "type": "marks" },
+		"science": { "label": "SCIENCE", "type": "marks" },
+		"drawing": { "label": "DRAWING", "gradeSuffix": "(G)", "type": "grade" },
+		"pt": { "label": "P.T", "gradeSuffix": "(G)", "type": "grade" },
+		"englishOral": { "label": "ENGLISH ORAL", "type": "grade" },
+		"englishRhymes": { "label": "ENG RHYMES/CONV", "type": "grade" },
+		"hindiOral": { "label": "HINDI ORAL", "type": "grade" },
+		"hindiRhymes": { "label": "HINDI RHYMES/CONV", "type": "grade" },
+		"mathsOral": { "label": "MATHS ORAL", "type": "grade" },
+		"gsOral": { "label": "G.S ORAL", "type": "grade" },
+		"classPerformance": { "label": "CLASS PERFORMANCE", "type": "grade" },
+		"wellDressup": { "label": "WELL DRESSUP", "type": "grade" },
+		"worksheetActivity": { "label": "WORKSHEET ACTIVITY", "type": "grade" },
+		"neatTidy": { "label": "IS NEAT & TIDY", "type": "grade" },
+		"hardworking": { "label": "IS HARDWORKING", "type": "grade" },
+		"obedientTruthful": { "label": "IS OBEDIENT AND TRUTHFUL", "type": "grade" },
+		"respectsAuthorities": { "label": "ACCEPTS AND RESPECTS SCHOOL AUTHORITIES", "type": "grade" },
+		"cooperates": { "label": "COOPERATES", "type": "grade" },
+		"physicalExercise": { "label": "PHYSICAL EXERCISE", "type": "grade" },
+		"fieldEvents": { "label": "FIELD EVENTS", "type": "grade" },
+		"reading": { "label": "READ, BOOKS, MAGAZINES ETC", "type": "grade" },
+		"currentEvents": { "label": "KNOWLEDGE ABOUT CURRENT EVENTS", "type": "grade" },
+		"performanceInClass": { "label": "PERFORMANCE IN CLASS", "type": "grade" },
+		"goodValues": { "label": "UPHOLDS GOOD VALUE", "type": "grade" },
+		"handicraft": { "label": "HANDICRAFT", "type": "grade" },
+		"creativity": { "label": "CREATIVITY AND IMAGINATION", "type": "grade" },
+		"socialService": { "label": "SOCIAL SERVICE & SUPW", "type": "grade" }
+	},
+	"classes": {
+		"NURSERY": {
+			"label": "NURSERY",
+			"layout": "kg",
+			"verified": true,
+			"marksSubjects": ["english", "hindi", "maths"],
+			"coScholastic": "kgCoScholastic",
+			"gradeSubjects": [],
+			"sections": [],
+			"subjectMaxMarksOverrides": {},
+			"exams": [
+				{
+					"id": "halfYearly",
+					"label": "HALF YEARLY EXAMINATION",
+					"summaryLabel": "HALF YEARLY",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 30 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				},
+				{
+					"id": "secondTerm",
+					"label": "IIⁿᵈ TERM EXAMINATION",
+					"summaryLabel": "IIⁿᵈ TERM",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 30 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				},
+				{
+					"id": "annual",
+					"label": "ANNUAL EXAMINATION",
+					"summaryLabel": "ANNUAL",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 30 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				}
+			]
+		},
+		"LKG": {
+			"label": "L.K.G",
+			"layout": "kg",
+			"verified": true,
+			"marksSubjects": ["english", "hindi", "maths"],
+			"coScholastic": "kgCoScholastic",
+			"gradeSubjects": [],
+			"sections": [],
+			"subjectMaxMarksOverrides": {},
+			"exams": [
+				{
+					"id": "firstTerm",
+					"label": "Iˢᵗ TERM EXAMINATION",
+					"summaryLabel": "Iˢᵗ TERM",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 30 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				},
+				{
+					"id": "halfYearly",
+					"label": "HALF YEARLY EXAMINATION",
+					"summaryLabel": "HALF YEARLY",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 30 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				},
+				{
+					"id": "secondTerm",
+					"label": "IIⁿᵈ TERM EXAMINATION",
+					"summaryLabel": "IIⁿᵈ TERM",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 30 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				},
+				{
+					"id": "annual",
+					"label": "ANNUAL EXAMINATION",
+					"summaryLabel": "ANNUAL",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 30 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				}
+			]
+		},
+		"UKG": {
+			"label": "U.K.G",
+			"layout": "kg",
+			"verified": true,
+			"marksSubjects": ["english", "hindi", "maths", "gs"],
+			"coScholastic": "kgCoScholasticWithGs",
+			"gradeSubjects": [],
+			"sections": [],
+			"subjectMaxMarksOverrides": {},
+			"exams": [
+				{
+					"id": "firstTerm",
+					"label": "Iˢᵗ TERM EXAMINATION",
+					"summaryLabel": "Iˢᵗ TERM",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 50 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				},
+				{
+					"id": "halfYearly",
+					"label": "HALF YEARLY EXAMINATION",
+					"summaryLabel": "HALF YEARLY",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 50 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				},
+				{
+					"id": "secondTerm",
+					"label": "IIⁿᵈ TERM EXAMINATION",
+					"summaryLabel": "IIⁿᵈ TERM",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 50 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 10 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 10 }
+					]
+				},
+				{
+					"id": "annual",
+					"label": "ANNUAL EXAMINATION",
+					"summaryLabel": "ANNUAL",
+					"components": [
+						{ "id": "written", "label": "WRITT", "maxMarks": 50 },
+						{ "id": "hw", "label": "H.W", "maxMarks": 20 },
+						{ "id": "cn", "label": "C.N", "maxMarks": 20 }
+					]
+				}
+			]
+		},
+		"I": {
+			"label": "CLASS I",
+			"layout": "primary",
+			"verified": true,
+			"marksSubjects": [
+				"englishLiterature",
+				"englishLanguage",
+				"hindi",
+				"maths",
+				"evs",
+				"computer",
+				"gk"
+			],
+			"coScholastic": [],
+			"gradeSubjects": ["drawing", "pt"],
+			"sections": ["studentProfile", "achievementInActivity"],
+			"subjectMaxMarksOverrides": {},
+			"exams": [
+				{
+					"id": "unitTest1",
+					"term": "TERM-I",
+					"label": "UNIT TEST-I",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 20 }]
+				},
+				{
+					"id": "term1Oral",
+					"term": "TERM-I",
+					"label": "ORAL",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 20 }]
+				},
+				{
+					"id": "halfYearly",
+					"term": "TERM-I",
+					"label": "HALF YEARLY EXAM",
+					"summaryLabel": "HALF YEARLY",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 60 }]
+				},
+				{
+					"id": "unitTest2",
+					"term": "TERM-II",
+					"label": "UNIT TEST-II",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 20 }]
+				},
+				{
+					"id": "term2Oral",
+					"term": "TERM-II",
+					"label": "ORAL",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 20 }]
+				},
+				{
+					"id": "annual",
+					"term": "TERM-II",
+					"label": "ANNUAL EXAM",
+					"summaryLabel": "ANNUAL",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 60 }]
+				}
+			]
+		},
+		"II": {
+			"label": "CLASS II",
+			"layout": "primary",
+			"verified": false,
+			"suggestedBase": "I",
+			"note": "Template not transcribed from a JPG yet. Copy/confirm from Class I before use.",
+			"marksSubjects": [],
+			"coScholastic": [],
+			"gradeSubjects": [],
+			"sections": [],
+			"subjectMaxMarksOverrides": {},
+			"exams": []
+		},
+		"III": {
+			"label": "CLASS III",
+			"layout": "primary",
+			"verified": true,
+			"marksSubjects": [
+				"englishLiterature",
+				"englishLanguage",
+				"hindi",
+				"maths",
+				"evs",
+				"socialScience",
+				"computer",
+				"gk"
+			],
+			"coScholastic": [],
+			"gradeSubjects": ["drawing", "pt"],
+			"sections": ["studentProfile", "achievementInActivity"],
+			"subjectMaxMarksOverrides": {},
+			"exams": [
+				{
+					"id": "unitTest1",
+					"term": "TERM-I",
+					"label": "UNIT TEST-I",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 30 }]
+				},
+				{
+					"id": "halfYearly",
+					"term": "TERM-I",
+					"label": "HALF YEARLY EXAM",
+					"summaryLabel": "HALF YEARLY",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 70 }]
+				},
+				{
+					"id": "unitTest2",
+					"term": "TERM-II",
+					"label": "UNIT TEST-II",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 30 }]
+				},
+				{
+					"id": "annual",
+					"term": "TERM-II",
+					"label": "ANNUAL EXAM",
+					"summaryLabel": "ANNUAL",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 70 }]
+				}
+			]
+		},
+		"IV": {
+			"label": "CLASS IV",
+			"layout": "primary",
+			"verified": false,
+			"suggestedBase": "III",
+			"note": "Template not transcribed from a JPG yet. Copy/confirm from Class III before use.",
+			"marksSubjects": [],
+			"coScholastic": [],
+			"gradeSubjects": [],
+			"sections": [],
+			"subjectMaxMarksOverrides": {},
+			"exams": []
+		},
+		"V": {
+			"label": "CLASS V",
+			"layout": "primary",
+			"verified": true,
+			"marksSubjects": [
+				"englishLiterature",
+				"englishLanguage",
+				"hindi",
+				"sanskrit",
+				"maths",
+				"socialScience",
+				"evs",
+				"gk"
+			],
+			"coScholastic": [],
+			"gradeSubjects": ["drawing", "pt"],
+			"sections": ["studentProfile", "achievementInActivity"],
+			"subjectMaxMarksOverrides": {},
+			"exams": [
+				{
+					"id": "unitTest1",
+					"term": "TERM-I",
+					"label": "UNIT TEST-I",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 30 }]
+				},
+				{
+					"id": "halfYearly",
+					"term": "TERM-I",
+					"label": "HALF YEARLY EXAM",
+					"summaryLabel": "HALF YEARLY",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 70 }]
+				},
+				{
+					"id": "unitTest2",
+					"term": "TERM-II",
+					"label": "UNIT TEST-II",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 30 }]
+				},
+				{
+					"id": "annual",
+					"term": "TERM-II",
+					"label": "ANNUAL EXAM",
+					"summaryLabel": "ANNUAL",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 70 }]
+				}
+			]
+		},
+		"VI": {
+			"label": "CLASS VI",
+			"layout": "primary",
+			"verified": true,
+			"marksSubjects": [
+				"englishLiterature",
+				"englishLanguage",
+				"hindi",
+				"sanskrit",
+				"maths",
+				"science",
+				"socialScience",
+				"computer",
+				"gk"
+			],
+			"coScholastic": [],
+			"gradeSubjects": ["drawing", "pt"],
+			"sections": ["studentProfile", "achievementInActivity"],
+			"subjectMaxMarksOverrides": {},
+			"exams": [
+				{
+					"id": "unitTest1",
+					"term": "TERM-I",
+					"label": "UNIT TEST-I",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 30 }]
+				},
+				{
+					"id": "halfYearly",
+					"term": "TERM-I",
+					"label": "HALF YEARLY EXAM",
+					"summaryLabel": "HALF YEARLY",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 70 }]
+				},
+				{
+					"id": "unitTest2",
+					"term": "TERM-II",
+					"label": "UNIT TEST-II",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 30 }]
+				},
+				{
+					"id": "annual",
+					"term": "TERM-II",
+					"label": "ANNUAL EXAM",
+					"summaryLabel": "ANNUAL",
+					"components": [{ "id": "marks", "label": "MARKS", "maxMarks": 70 }]
+				}
+			]
+		},
+		"VII": {
+			"label": "CLASS VII",
+			"layout": "primary",
+			"verified": false,
+			"suggestedBase": "VI",
+			"note": "Template not transcribed from a JPG yet. Copy/confirm from Class VI before use.",
+			"marksSubjects": [],
+			"coScholastic": [],
+			"gradeSubjects": [],
+			"sections": [],
+			"subjectMaxMarksOverrides": {},
+			"exams": []
+		},
+		"VIII": {
+			"label": "CLASS VIII",
+			"layout": "primary",
+			"verified": false,
+			"suggestedBase": "VI",
+			"note": "Template not transcribed from a JPG yet. Copy/confirm from Class VI before use.",
+			"marksSubjects": [],
+			"coScholastic": [],
+			"gradeSubjects": [],
+			"sections": [],
+			"subjectMaxMarksOverrides": {},
+			"exams": []
+		}
+	}
+}

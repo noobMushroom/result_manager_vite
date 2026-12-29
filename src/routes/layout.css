@@ -1,0 +1,768 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+@plugin '@tailwindcss/typography';
+
+body {
+	background: var(--color-slate-900);
+	color: var(--color-white);
+}
+
+.label {
+	display: block;
+}
+
+/* ==========================================================================
+   Report card sheets: exact A4 portrait (210mm x 297mm).
+   Desktop screen and print share the SAME internal box model, typography and
+   spacing so the on-screen sheet is a true full-size A4 preview of the PDF page.
+   ========================================================================== */
+@page {
+	size: A4 portrait;
+	margin: 0;
+}
+
+.result-sheet-portrait {
+	width: 100%;
+	max-width: 210mm;
+}
+
+.result-sheet .result-inner {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	box-sizing: border-box;
+	width: 100%;
+	height: 297mm;
+	margin: 0;
+	padding: 6.5mm 8.5mm 6.5mm;
+	isolation: isolate;
+}
+
+.result-sheet .result-inner > :not(.page-watermark) {
+	position: relative;
+	z-index: 1;
+	flex-shrink: 0;
+	margin-top: 0 !important;
+	margin-bottom: 0 !important;
+}
+
+@media screen and (min-width: 880px) {
+	.result-sheet-portrait {
+		width: 210mm;
+		height: 297mm;
+		min-height: 297mm;
+		max-height: 297mm;
+	}
+}
+
+@media screen and (max-width: 879px) {
+	.result-sheet-portrait {
+		height: auto;
+		min-height: 0;
+	}
+	.result-sheet .result-inner {
+		height: auto;
+		min-height: 0;
+	}
+}
+
+/* Single large watermark centered behind all content of each page */
+.result-sheet .page-watermark {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	padding: 0;
+	pointer-events: none;
+	user-select: none;
+}
+
+.result-sheet .page-watermark-img {
+	width: 430px;
+	height: 430px;
+	max-width: 72%;
+	max-height: 58%;
+	object-fit: contain;
+	opacity: 0.09;
+}
+
+/* Masthead (borderless top header, larger school crest) */
+.result-sheet .report-masthead {
+	border: 1.2px solid transparent !important;
+	border-radius: 10px !important;
+	padding: 4px 12px 5px !important;
+}
+
+.result-sheet .report-masthead img,
+.result-sheet .crest-main {
+	width: 100px !important;
+	height: 100px !important;
+}
+
+.result-sheet .report-masthead h2 {
+	font-size: 26px !important;
+	line-height: 1.15 !important;
+	margin-top: 5px !important;
+}
+
+.result-sheet .report-masthead p {
+	font-size: 12px !important;
+	margin-top: 3px !important;
+}
+
+.result-sheet .report-masthead .mt-3 {
+	margin-top: 8px !important;
+}
+
+.result-sheet .report-masthead .rounded-full {
+	padding: 3px 12px !important;
+	font-size: 10.5px !important;
+}
+
+.result-sheet .report-masthead .masthead-class-row {
+	margin-top: 6px !important;
+}
+
+.result-sheet .report-masthead .masthead-class {
+	display: inline-block;
+	padding: 3px 18px !important;
+	font-size: 12px !important;
+	line-height: 1.25 !important;
+	letter-spacing: 0.04em !important;
+	border: 1.2px solid transparent !important;
+	border-radius: 9999px !important;
+	background: #eef2ff !important;
+	color: #1e1b4b !important;
+}
+
+/* Student particulars: clean label-value rows without box outlines */
+.result-sheet dl.particulars-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+	column-gap: 18px !important;
+	row-gap: 2px !important;
+	margin-top: 8px !important;
+	padding: 2px 4px !important;
+	border: 1px solid transparent !important;
+	border-radius: 0 !important;
+	overflow: hidden;
+}
+
+.result-sheet dl.particulars-grid > .particular-cell {
+	padding: 4px 8px !important;
+	border: 0 !important;
+}
+
+.result-sheet dl.particulars-grid > .particular-cell:nth-child(odd) {
+	border-right: 0 !important;
+}
+
+.result-sheet dl.particulars-grid > .particular-cell:nth-child(-n + 2) {
+	border-bottom: 0 !important;
+}
+
+.result-sheet dl dt {
+	width: 100px !important;
+	font-size: 10px !important;
+}
+
+.result-sheet dl dd {
+	font-size: 12px !important;
+}
+
+/* Section headings */
+.result-sheet section h3 {
+	font-size: 12px !important;
+}
+
+.result-sheet section > div:first-child {
+	margin-bottom: 6px !important;
+}
+
+.result-sheet section > div:first-child > span:last-child:not(:only-child) {
+	font-size: 10px !important;
+}
+
+/* Tables (shared sizing so screen matches print) */
+.result-sheet table {
+	width: 100% !important;
+	border-collapse: collapse !important;
+}
+
+.result-sheet table th,
+.result-sheet table td {
+	min-width: 0 !important;
+	max-width: none !important;
+	padding: 5px 3px !important;
+	font-size: 11px !important;
+	line-height: 1.25 !important;
+}
+
+.result-sheet .marks-table {
+	table-layout: fixed !important;
+}
+
+.result-sheet .marks-table thead th {
+	padding: 4.5px 1px !important;
+	font-size: 9.5px !important;
+	line-height: 1.2 !important;
+	white-space: normal !important;
+}
+
+.result-sheet .marks-table th.subject-col {
+	width: 122px !important;
+	padding: 5.5px 7px !important;
+	font-size: 10.5px !important;
+	line-height: 1.2 !important;
+	white-space: normal !important;
+}
+
+.result-sheet .marks-table .grand-col {
+	width: 54px !important;
+}
+
+.result-sheet .marks-table td {
+	padding-left: 2px !important;
+	padding-right: 2px !important;
+}
+
+.result-sheet .grace-suffix {
+	display: block !important;
+	font-size: 8.5px !important;
+	line-height: 1.15 !important;
+	margin-top: 1px !important;
+	white-space: nowrap !important;
+}
+
+/* Mid-size tables (classes I-II with fewer rows) */
+.result-sheet .marks-table.mid-marks tbody tr:not(:last-child) th,
+.result-sheet .marks-table.mid-marks tbody tr:not(:last-child) td {
+	padding-top: 6.5px !important;
+	padding-bottom: 6.5px !important;
+}
+
+/* Roomier marks rows for KG so pages fill A4 naturally with large readable text */
+.result-sheet .marks-table.roomy-marks tbody th,
+.result-sheet .marks-table.roomy-marks tbody td {
+	font-size: 12.5px !important;
+}
+
+.result-sheet .marks-table.roomy-3 tbody tr:not(:last-child) th,
+.result-sheet .marks-table.roomy-3 tbody tr:not(:last-child) td {
+	padding-top: 20px !important;
+	padding-bottom: 20px !important;
+}
+
+.result-sheet .marks-table.roomy-4 tbody tr:not(:last-child) th,
+.result-sheet .marks-table.roomy-4 tbody tr:not(:last-child) td {
+	padding-top: 14px !important;
+	padding-bottom: 14px !important;
+}
+
+.result-sheet .marks-table.roomy-marks tbody tr:last-child th,
+.result-sheet .marks-table.roomy-marks tbody tr:last-child td {
+	padding-top: 12px !important;
+	padding-bottom: 12px !important;
+}
+
+.result-sheet .marks-table.roomy-marks th.subject-col {
+	font-size: 12px !important;
+}
+
+/* Per-term summary table */
+.result-sheet [data-testid='term-summary-table'] table {
+	table-layout: fixed !important;
+}
+
+.result-sheet [data-testid='term-summary-table'] thead th:first-child {
+	width: 124px !important;
+}
+
+.result-sheet [data-testid='term-summary-table'] th,
+.result-sheet [data-testid='term-summary-table'] td {
+	padding: 5.5px 6px !important;
+	font-size: 11px !important;
+}
+
+.result-sheet [data-testid='term-summary-table'] tbody th {
+	font-size: 10px !important;
+}
+
+/* Grand total strip */
+.result-sheet .grand-total-bar {
+	margin-top: 8px !important;
+	padding: 7px 14px !important;
+}
+
+.result-sheet .grand-total-bar span {
+	font-size: 11.5px !important;
+}
+
+.result-sheet .grand-total-bar [data-testid='grand-total-value'] {
+	font-size: 13px !important;
+}
+
+/* Front signatures & page line */
+.result-sheet .front-foot-group footer {
+	grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+	row-gap: 6px !important;
+	margin-top: 0 !important;
+}
+
+.result-sheet .front-foot-group footer div > div {
+	height: 36px !important;
+}
+
+.result-sheet .front-foot-group footer p {
+	margin-top: 5px !important;
+	font-size: 10.5px !important;
+}
+
+/* KG extra breathing room */
+.result-sheet .inner-kg .report-masthead img,
+.result-sheet .inner-kg .crest-main {
+	width: 112px !important;
+	height: 112px !important;
+}
+
+.result-sheet .inner-kg dl.particulars-grid {
+	margin-top: 12px !important;
+}
+
+.result-sheet .inner-kg dl.particulars-grid > .particular-cell {
+	padding: 8px 12px !important;
+}
+
+.result-sheet .inner-kg dl dd {
+	font-size: 12.5px !important;
+}
+
+.result-sheet .inner-kg [data-testid='term-summary-table'] th,
+.result-sheet .inner-kg [data-testid='term-summary-table'] td {
+	padding: 8px 6px !important;
+	font-size: 11.5px !important;
+}
+
+.result-sheet .inner-kg .front-foot-group footer div > div {
+	height: 44px !important;
+}
+
+/* Page 2 co-scholastic (no repeated school/student masthead on duplex back side) */
+.result-sheet [data-testid='co-scholastic-section'] > .grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+	gap: 12px !important;
+}
+
+.result-sheet [data-testid='co-scholastic-section'] .co-group-head {
+	padding: 4px 10px !important;
+	font-size: 10px !important;
+	line-height: 14px !important;
+}
+
+.result-sheet [data-testid='co-scholastic-section'] li {
+	padding: 3.5px 10px !important;
+	line-height: 15px !important;
+}
+
+.result-sheet [data-testid='co-scholastic-section'] li > span:first-child {
+	font-size: 10.5px !important;
+}
+
+.result-sheet .grade-chip {
+	padding: 0 6px !important;
+	font-size: 10px !important;
+	line-height: 15px !important;
+	min-width: 25px !important;
+}
+
+.result-sheet .kg-co-table {
+	table-layout: fixed !important;
+}
+
+.result-sheet .kg-co-table thead th:first-child {
+	width: 196px !important;
+}
+
+.result-sheet .kg-co-table thead th:last-child {
+	width: 104px !important;
+}
+
+.result-sheet .kg-co-table thead th {
+	font-size: 10px !important;
+	line-height: 14px !important;
+	white-space: normal !important;
+}
+
+.result-sheet .kg-co-table th,
+.result-sheet .kg-co-table td {
+	padding: 3.5px 6px !important;
+	font-size: 10.5px !important;
+	line-height: 14px !important;
+}
+
+/* Single year-progress chart on page 2 (no pie charts) */
+.result-sheet .year-progress-panel {
+	padding: 10px 14px 12px !important;
+	border: 1.2px solid #64748b !important;
+}
+
+.result-sheet .year-progress-panel .year-panel-head {
+	padding-bottom: 7px !important;
+	border-bottom: 1px solid #cbd5e1 !important;
+}
+
+.result-sheet .year-chart-wrap {
+	padding: 8px 0 4px !important;
+	min-height: 0;
+}
+
+.result-sheet .year-progress-svg {
+	display: block;
+	width: 100% !important;
+	height: auto !important;
+}
+
+.result-sheet .year-term-cards {
+	grid-template-columns: repeat(var(--term-cols, 2), minmax(0, 1fr)) !important;
+	gap: 10px !important;
+	margin-top: 6px !important;
+}
+
+.result-sheet .year-term-card {
+	padding: 8px 11px !important;
+	border: 1px solid #94a3b8 !important;
+}
+
+.result-sheet .year-term-card-title {
+	white-space: normal !important;
+}
+
+/* Visible borders across cards, tables & page frame (screen + print) */
+.result-sheet .result-inner::after {
+	content: '';
+	position: absolute;
+	inset: 4.5mm;
+	z-index: 2;
+	pointer-events: none;
+	border: 1.2px solid #475569;
+	border-radius: 6px;
+}
+
+.result-sheet .marks-wrap,
+.result-sheet [data-testid='term-summary-table'],
+.result-sheet [data-testid='co-scholastic-section'] .overflow-x-auto,
+.result-sheet .grand-total-bar {
+	border-color: #64748b !important;
+	border-width: 1.2px !important;
+}
+
+.result-sheet .grand-total-bar {
+	background-color: #eef2ff !important;
+}
+
+.result-sheet .marks-table th,
+.result-sheet .marks-table td,
+.result-sheet .kg-co-table th,
+.result-sheet .kg-co-table td,
+.result-sheet [data-testid='term-summary-table'] th,
+.result-sheet [data-testid='term-summary-table'] td {
+	border: 1px solid #94a3b8 !important;
+}
+
+.result-sheet .marks-table thead th,
+.result-sheet .kg-co-table thead th,
+.result-sheet [data-testid='term-summary-table'] thead th {
+	border-color: #64748b !important;
+}
+
+.result-sheet [data-testid='co-scholastic-section'] .grid > .overflow-hidden,
+.result-sheet [data-testid='co-scholastic-section'] .grid > .grid {
+	border-color: #64748b !important;
+	border-width: 1.2px !important;
+}
+
+.result-sheet [data-testid='co-scholastic-section'] li {
+	border-bottom: 1px solid #cbd5e1 !important;
+}
+
+.result-sheet [data-testid='co-scholastic-section'] li:last-child {
+	border-bottom: 0 !important;
+}
+
+.result-sheet .back-foot-group .grade-scale-cell {
+	border-color: #64748b !important;
+	border-width: 1px !important;
+}
+
+.result-sheet .back-foot-group > section {
+	border-color: #94a3b8 !important;
+}
+
+.result-sheet .front-foot-group footer div > div {
+	border-bottom-color: #475569 !important;
+	border-bottom-width: 1.2px !important;
+}
+
+.result-sheet .grade-chip {
+	border-color: #64748b !important;
+}
+
+/* Back footer group: grade scale + abbreviations + page line */
+.result-sheet .back-foot-group > section .grid {
+	grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+	gap: 6px !important;
+}
+
+.result-sheet .back-foot-group .grade-scale-cell {
+	padding: 3px 2px !important;
+}
+
+.result-sheet .back-foot-group .back-abbrev {
+	margin-top: 6px !important;
+	padding-top: 0 !important;
+	font-size: 9.5px !important;
+}
+
+.result-sheet .back-foot-group .back-abbrev {
+	margin-top: 10px !important;
+	padding-top: 0 !important;
+}
+
+.result-sheet .back-foot-group .back-abbrev strong {
+	font-size: 9.5px !important;
+}
+
+/* Narrow screens: comfortable stacked layout, tables scroll horizontally inside their card */
+@media screen and (max-width: 879px) {
+	.result-sheet .marks-table,
+	.result-sheet [data-testid='term-summary-table'] table,
+	.result-sheet .kg-co-table {
+		table-layout: auto !important;
+	}
+
+	.result-sheet .marks-table {
+		min-width: 700px;
+	}
+
+	.result-sheet [data-testid='term-summary-table'] table {
+		min-width: 480px;
+	}
+
+	.result-sheet .kg-co-table {
+		min-width: 600px;
+	}
+
+	.result-sheet table th,
+	.result-sheet table td {
+		min-width: 36px !important;
+		padding: 6px 5px !important;
+		white-space: nowrap !important;
+	}
+
+	.result-sheet .marks-table th.subject-col {
+		width: 128px !important;
+		min-width: 128px !important;
+		white-space: nowrap !important;
+	}
+
+	.result-sheet .marks-table .grand-col {
+		width: auto !important;
+		min-width: 72px !important;
+	}
+
+	.result-sheet .marks-table.roomy-3 tbody tr:not(:last-child) th,
+	.result-sheet .marks-table.roomy-3 tbody tr:not(:last-child) td {
+		padding-top: 9px !important;
+		padding-bottom: 9px !important;
+	}
+
+	.result-sheet .marks-table.roomy-4 tbody tr:not(:last-child) th,
+	.result-sheet .marks-table.roomy-4 tbody tr:not(:last-child) td {
+		padding-top: 9px !important;
+		padding-bottom: 9px !important;
+	}
+
+	.result-sheet [data-testid='co-scholastic-section'] > .grid {
+		grid-template-columns: minmax(0, 1fr) !important;
+	}
+
+	.result-sheet dl.particulars-grid {
+		grid-template-columns: minmax(0, 1fr) !important;
+	}
+
+	.result-sheet dl.particulars-grid > .particular-cell {
+		border-right: 0 !important;
+		border-bottom: 0 !important;
+	}
+
+	.result-sheet dl.particulars-grid > .particular-cell:last-child {
+		border-bottom: 0 !important;
+	}
+
+	.result-sheet .year-term-cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+	}
+
+	.result-sheet .front-foot-group footer {
+		grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+	}
+}
+
+/* ==========================================================================
+   Print rules: page chrome off, exact full-bleed A4 sheets, one page per sheet.
+   ========================================================================== */
+/* Bulk per-class printing: stacked full-size sheets on screen, one combined PDF in print */
+.bulk-print-stack {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2.5rem;
+	width: 100%;
+}
+
+.bulk-student-block {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+	width: 100%;
+}
+
+.bulk-student-block > [data-testid='result-viewer'] {
+	width: 100%;
+}
+
+@media print {
+	html,
+	body {
+		margin: 0 !important;
+		padding: 0 !important;
+		width: 210mm !important;
+		background: #ffffff !important;
+		color: #0f172a !important;
+	}
+
+	.result-sheet,
+	.result-sheet * {
+		-webkit-print-color-adjust: exact !important;
+		print-color-adjust: exact !important;
+	}
+
+	.no-print,
+	.print-hidden-bg {
+		display: none !important;
+	}
+
+	.result-print-page {
+		min-height: 0 !important;
+		overflow: visible !important;
+		width: 210mm !important;
+		padding: 0 !important;
+		margin: 0 !important;
+	}
+
+	.result-print-page > div {
+		max-width: none !important;
+		width: 210mm !important;
+		padding: 0 !important;
+		margin: 0 !important;
+	}
+
+	[data-testid='result-viewer'] {
+		display: block !important;
+		width: 210mm !important;
+		padding: 0 !important;
+		margin: 0 !important;
+	}
+
+	.result-sheet {
+		display: block !important;
+		width: 210mm !important;
+		min-width: 210mm !important;
+		max-width: 210mm !important;
+		height: 297mm !important;
+		min-height: 297mm !important;
+		max-height: 297mm !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		border: 0 !important;
+		border-radius: 0 !important;
+		box-shadow: none !important;
+		background-color: #ffffff !important;
+		color: #0f172a !important;
+		overflow: hidden !important;
+		--tw-ring: 0 0 #0000 !important;
+		--tw-ring-shadow: 0 0 #0000 !important;
+		--tw-shadow: 0 0 #0000 !important;
+	}
+
+	/* Keep border width for identical box geometry, make it invisible at paper trim edge */
+	.result-sheet .result-inner {
+		border-color: transparent !important;
+		border-radius: 0 !important;
+		background: transparent !important;
+	}
+
+	.result-page-front {
+		break-before: auto !important;
+		break-after: page !important;
+		page-break-after: always !important;
+		break-inside: avoid !important;
+	}
+
+	.result-page-back {
+		break-before: auto !important;
+		break-after: auto !important;
+		page-break-after: auto !important;
+		break-inside: avoid !important;
+	}
+
+	.page-watermark {
+		position: absolute !important;
+		inset: 0 !important;
+		z-index: 0 !important;
+	}
+
+	.result-sheet .page-watermark-img {
+		opacity: 0.09 !important;
+		filter: none !important;
+	}
+
+	.result-sheet .overflow-x-auto {
+		overflow: visible !important;
+	}
+
+	.result-sheet .sticky {
+		position: static !important;
+	}
+
+	.result-sheet tr,
+	.result-sheet li {
+		break-inside: avoid;
+	}
+
+	/* Bulk output: every student occupies exactly 2 pages; never emit a trailing blank page */
+	.bulk-print-stack,
+	.bulk-student-block,
+	.bulk-student-block > [data-testid='result-viewer'] {
+		display: block !important;
+		width: 210mm !important;
+		max-width: none !important;
+		margin: 0 !important;
+		padding: 0 !important;
+	}
+
+	.bulk-student-block .result-page-back {
+		break-before: auto !important;
+		break-after: page !important;
+		page-break-after: always !important;
+		break-inside: avoid !important;
+	}
+
+	.bulk-student-block:last-child .result-page-back {
+		break-after: auto !important;
+		page-break-after: auto !important;
+	}
+}

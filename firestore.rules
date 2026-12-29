@@ -1,0 +1,87 @@
+rules_version = '2';
+
+// Saint James School Result Manager — Firestore Security Rules
+//
+// How to use:
+//   1) Easiest: Firebase Console -> Firestore Database -> Rules -> paste this file -> Publish.
+//      (Firestore bypasses rules for writes made directly in the Firebase Console, so
+//       Deepak can still manage `users` documents there.)
+//   2) Or with Firebase CLI: run `firebase deploy --only firestore:rules` from this folder.
+//
+// Note: If you already have custom rules for `students` or `users` in the Firebase Console,
+// copy only the `match /results/{studentId}` block (and the helper functions it calls) into
+// your existing `match /databases/{database}/documents` block before publishing.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return hasUserDoc() &&
+        userData().role is string &&
+        userData().role.lower() == 'admin';
+    }
+
+    // Mirrors getAssignedClasses() in src/lib/firebase/users.js.
+    function teacherClasses() {
+      let u = userData();
+      return ('classes' in u && u.classes is list) ? u.classes :
+        ('assignedClasses' in u && u.assignedClasses is list) ? u.assignedClasses :
+        ('class' in u && u.class is list) ? u.class :
+        ('class' in u && u.class is string) ? [u.class] :
+        ('classKey' in u && u.classKey is list) ? u.classKey :
+        ('classKey' in u && u.classKey is string) ? [u.classKey] : [];
+    }
+
+    function canAccessResultClass(classKey) {
+      return isAdmin() || (hasUserDoc() && classKey in teacherClasses());
+    }
+
+    // One result document per student: results/{studentId}
+    // Written with dot-paths (`terms.I_TERM`) and merge: true, so only the selected
+    // term (and yearly coScholastic for classes 1-8) is modified per write.
+    match /results/{studentId} {
+      allow read: if canAccessResultClass(resource.data.class);
+
+      allow create: if canAccessResultClass(request.resource.data.class)
+        && request.resource.data.studentId == studentId
+        && request.resource.data.class is string
+        && request.resource.data.section is string
+        && request.resource.data.terms is map;
+
+      allow update: if canAccessResultClass(resource.data.class)
+        && canAccessResultClass(request.resource.data.class)
+        && request.resource.data.studentId == studentId
+        && request.resource.data.class is string
+        && request.resource.data.section is string
+        && request.resource.data.terms is map;
+
+      allow delete: if isAdmin();
+    }
+
+    // Existing collections (kept working for signed-in users; replace with your own
+    // rules here if you already customised them in the Firebase Console).
+    match /students/{studentId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+  }
+}

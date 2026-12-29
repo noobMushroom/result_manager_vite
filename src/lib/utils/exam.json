@@ -1,0 +1,52 @@
+{
+    "nursery": {
+        "terms": [
+            "HALFYR",
+            "II_TERM",
+            "ANN"
+        ],
+        "subjects": [
+            "ENG",
+            "HIN",
+            "MATHS",
+            "ENG_ORAL",
+            "HIN_ORAL",
+            "ENG_RHY_CONV",
+            "HIN_RHY_CONV",
+            "MATH_ORAL",
+            "CLASS_PER",
+            "WELL_DRESS",
+            "DRAW",
+            "PT"
+        ],
+        "exams": [
+            {
+                "id": "WRITT",
+                "terms": [
+                    "HALFYR",
+                    "II_TERM",
+                    "ANN"
+                ],
+                "max-marks": 30
+            },
+            {
+                "id": "HW",
+                "terms": [
+                    "HALFYR",
+                    "II_TERM",
+                    "ANN"
+                ],
+                "max-marks": 10
+            },
+            {
+                "id": "CN",
+                "terms": [
+                    "HALFYR",
+                    "II_TERM",
+                    "ANN"
+                ],
+                "max-marks": 10
+            }
+        ]
+    }
+}
