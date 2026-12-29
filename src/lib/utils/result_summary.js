@@ -2,6 +2,7 @@ import { COSCHOLASTIC, EXAM_TYPES, GRADE_SCALE, GRADES, SUBJECTS } from './exams
 import {
 	createStudentDraft,
 	formatMarksCell,
+	formatMarksValue,
 	getCoScholasticSubjectsForTerm,
 	getExamsForTerm,
 	getReportFamily,
@@ -83,12 +84,10 @@ function buildMarkCellView(cell, examId) {
 	}
 	const hasMarks = hasNumericValue(cell?.marks);
 	const hasGrace = hasNumericValue(cell?.grace) && Number(cell.grace) !== 0;
-	const base = hasMarks ? String(cell.marks).trim() : '';
-	const graceLabel = hasGrace ? `(G${String(cell.grace).trim()})` : '';
 	return {
 		examId,
-		text: hasMarks ? base : '',
-		graceLabel,
+		text: formatMarksValue(cell?.marks, cell?.grace),
+		graceLabel: '',
 		tone: hasMarks || hasGrace ? 'normal' : 'muted',
 		applicable: true,
 		recorded: hasMarks
@@ -104,15 +103,15 @@ function sumMarkCells(subjectCells, examIds) {
 		if (!cell || (cell.status ?? 'NORMAL') !== 'NORMAL') continue;
 		if (hasNumericValue(cell.marks)) {
 			sum += Number(cell.marks);
+			if (hasNumericValue(cell.grace)) graceSum += Number(cell.grace);
 			count += 1;
 		}
-		if (hasNumericValue(cell.grace)) graceSum += Number(cell.grace);
 	}
-	return { sum, graceSum, count };
+	return { sum: sum + graceSum, graceSum, count };
 }
 
 // Pure view model for one term's scholastic area (+ KG term co-scholastic).
-// Totals are display sums of entered marks (grace shown as suffix, not added to sum).
+// Grace marks are added into totals; marks cells display them inline as 28*(G7).
 export function buildTermReportModel(config, termId, termDraft) {
 	const family = getReportFamily(config);
 	const exams = getExamsForTerm(config, termId).map((e) => ({
@@ -215,22 +214,24 @@ export function buildTermReportModel(config, termId, termDraft) {
 
 	const examTotals = exams.map((exam) => {
 		let sum = 0;
-		let graceSum = 0;
+		let rawSum = 0;
 		let count = 0;
 		for (const row of rows) {
 			if (row.type !== 'MARKS') continue;
 			const cell = termDraft?.scholastic?.[row.id]?.[exam.id];
 			if (!cell || (cell.status ?? 'NORMAL') !== 'NORMAL') continue;
 			if (hasNumericValue(cell.marks)) {
-				sum += Number(cell.marks);
+				const marks = Number(cell.marks);
+				sum += marks + (hasNumericValue(cell.grace) ? Number(cell.grace) : 0);
+				rawSum += marks;
 				count += 1;
 			}
-			if (hasNumericValue(cell.grace)) graceSum += Number(cell.grace);
 		}
 		return {
 			examId: exam.id,
 			label: count > 0 ? String(sum) : '',
-			suffix: graceSum !== 0 ? `(G${graceSum})` : '',
+			rawLabel: count > 0 ? String(rawSum) : '',
+			suffix: '',
 			count,
 			max: exam.maxMarks
 		};
@@ -260,7 +261,7 @@ export function buildTermReportModel(config, termId, termDraft) {
 		termTotal: {
 			examTotals,
 			label: marksSubjectsTotal > 0 && marksCountSum > 0 ? String(marksTotalSum) : '',
-			suffix: marksGraceSum !== 0 ? `(G${marksGraceSum})` : '',
+			suffix: '',
 			max: marksMaxSum,
 			value: marksCountSum > 0 ? marksTotalSum : null,
 			grace: marksGraceSum,
@@ -359,7 +360,7 @@ export function buildGrandTotals(termEntries) {
 			isGrade: false,
 			grade: '',
 			label: count > 0 ? String(value) : '',
-			suffix: grace !== 0 ? `(G${grace})` : '',
+			suffix: '',
 			value: count > 0 ? value : null,
 			grace,
 			max,
@@ -499,8 +500,8 @@ function buildPrimaryMilestones(config, entries) {
 			perSubjectMax = Number(exam.maxMarks) || 0;
 			max += perSubjectMax * marksSubjectCount;
 			const et = (entry.model?.termTotal?.examTotals ?? []).find((e) => e.examId === m.examId);
-			if (et && et.label !== '') {
-				sum += Number(et.label);
+			if (et && et.rawLabel !== '') {
+				sum += Number(et.rawLabel);
 				count += et.count ?? 0;
 			}
 		}

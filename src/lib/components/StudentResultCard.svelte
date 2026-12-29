@@ -213,18 +213,6 @@
 	{/if}
 {/snippet}
 
-{#snippet graceSuffix(suffix)}
-	{#if suffix}
-		<span
-			class="grace-suffix block font-semibold whitespace-nowrap {isDark
-				? 'text-fuchsia-300'
-				: 'text-fuchsia-700'}"
-		>
-			{suffix}
-		</span>
-	{/if}
-{/snippet}
-
 {#snippet markCellContent(cell)}
 	{#if cell.tone === 'medical'}
 		<span
@@ -245,7 +233,7 @@
 	{:else if cell.tone === 'grade' && cell.text}
 		{@render gradeChip(cell.text)}
 	{:else if cell.text}
-		{cell.text}{@render graceSuffix(cell.graceLabel)}
+		{cell.text}
 	{:else if cell.tone === 'na'}
 		<span class="text-[10px]">·</span>
 	{:else}
@@ -259,7 +247,7 @@
 	{:else if total.tone === 'absent'}
 		<span class="font-bold text-rose-500">AB</span>
 	{:else if total.label !== ''}
-		{total.label}{@render graceSuffix(total.suffix)}
+		{total.label}
 	{:else}
 		<span class="font-normal {isDark ? 'text-slate-600' : 'text-slate-300'}">
 			{isGrade ? '' : '—'}
@@ -811,9 +799,7 @@
 														{@render gradeChip(grandTotals.bySubject[row.id]?.grade, true)}
 													{/if}
 													{#if row.type !== 'GRADE'}
-														{grandTotals.bySubject[row.id]?.label || '—'}{@render graceSuffix(
-															grandTotals.bySubject[row.id]?.suffix
-														)}
+														{grandTotals.bySubject[row.id]?.label || '—'}
 													{/if}
 												</td>
 											</tr>
@@ -839,7 +825,7 @@
 															: 'border-slate-300'}"
 													>
 														{#if et.label !== ''}
-															{et.label}{@render graceSuffix(et.suffix)}
+															{et.label}
 														{:else}
 															<span
 																class="font-normal {isDark ? 'text-slate-600' : 'text-slate-400'}"
@@ -855,9 +841,7 @@
 														: 'border-slate-300 text-indigo-950'}"
 												>
 													{#if entry.model.termTotal.label !== ''}
-														{entry.model.termTotal.label}{@render graceSuffix(
-															entry.model.termTotal.suffix
-														)}
+														{entry.model.termTotal.label}
 													{:else}
 														—
 													{/if}
@@ -970,13 +954,11 @@
 														? 'border-white/10'
 														: 'border-slate-300'}"
 												>
-													{et.label !== '' ? et.label : '—'}{@render graceSuffix(et.suffix)}
+													{et.label !== '' ? et.label : '—'}
 												</td>
 											{/each}
 											<td class="px-2 py-2.5 {isDark ? 'text-indigo-100' : 'text-indigo-950'}">
-												{activeTermEntry.model.termTotal.label || '—'}{@render graceSuffix(
-													activeTermEntry.model.termTotal.suffix
-												)}
+												{activeTermEntry.model.termTotal.label || '—'}
 											</td>
 										</tr>
 									</tbody>
@@ -1094,11 +1076,7 @@
 											{#if entry.model.termTotal.value !== null}
 												{entry.model.termTotal.value}<span class="font-normal opacity-60">
 													/{entry.model.termTotal.max}
-												</span>{#if entry.model.termTotal.grace}<span
-														class="text-[10px] text-fuchsia-500"
-													>
-														(G{entry.model.termTotal.grace})
-													</span>{/if}
+												</span>
 											{:else}
 												—
 											{/if}
@@ -1751,7 +1729,7 @@
 						<span aria-hidden="true">·</span>
 						<span><strong>AB</strong> = Absent</span>
 						<span aria-hidden="true">·</span>
-						<span><strong>(Gn)</strong> = Grace marks</span>
+						<span><strong>*(Gn)</strong> = Grace marks (added in total)</span>
 					</div>
 				</div>
 			</div>

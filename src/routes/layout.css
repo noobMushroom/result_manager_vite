@@ -228,14 +228,6 @@ body {
 	padding-right: 2px !important;
 }
 
-.result-sheet .grace-suffix {
-	display: block !important;
-	font-size: 8.5px !important;
-	line-height: 1.15 !important;
-	margin-top: 1px !important;
-	white-space: nowrap !important;
-}
-
 /* Mid-size tables (classes I-II with fewer rows) */
 .result-sheet .marks-table.mid-marks tbody tr:not(:last-child) th,
 .result-sheet .marks-table.mid-marks tbody tr:not(:last-child) td {

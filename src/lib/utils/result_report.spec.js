@@ -69,6 +69,34 @@ describe('per-term summary & result model', () => {
 		});
 	});
 
+	it('adds inline grace marks (28*(G7)) into subject, exam, term and grand totals without total suffixes', () => {
+		const config = getClassResultConfig('NURSERY');
+		const term = fillKgTerm(config, 'HALFYR', [
+			[28, 8, 8],
+			[28, 9, 8],
+			[30, 8, 8]
+		]);
+		term.scholastic.ENG.WRITT.grace = 7;
+
+		const model = buildTermReportModel(config, 'HALFYR', term);
+		const eng = model.rows.find((r) => r.id === 'ENG');
+		expect(eng.cells.find((c) => c.examId === 'WRITT')).toMatchObject({
+			text: '28*(G7)',
+			graceLabel: ''
+		});
+		expect(eng.total).toMatchObject({ label: '51', value: 51, suffix: '' });
+		expect(model.termTotal.examTotals.find((e) => e.examId === 'WRITT')).toMatchObject({
+			label: '93',
+			rawLabel: '86',
+			suffix: ''
+		});
+		expect(model.termTotal).toMatchObject({ label: '142', value: 142, suffix: '' });
+
+		const gt = buildGrandTotals(entriesFrom(config, { HALFYR: term }));
+		expect(gt.bySubject.ENG).toMatchObject({ label: '51', value: 51, suffix: '' });
+		expect(gt.marksSum).toBe(142);
+	});
+
 	it('builds Firestore payload summary strings (or null when cleared) and merges them back', () => {
 		const config = getClassResultConfig('LKG');
 		const draft = createTermDraft(config, 'I_TERM');

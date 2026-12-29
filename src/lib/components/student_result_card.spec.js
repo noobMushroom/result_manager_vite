@@ -130,4 +130,36 @@ describe('StudentResultCard rendering', () => {
 			expect(body).toContain(student.name);
 		});
 	}
+
+	it('renders inline 28*(G7) grace marks and adds them into totals without (G...) suffixes', () => {
+		const config = getClassResultConfig('NURSERY');
+		const term = createTermDraft(config, 'HALFYR');
+		const exams = getExamsForTerm(config, 'HALFYR');
+		for (const sub of getScholasticSubjects(config).filter((s) => s.type === 'MARKS')) {
+			for (const ex of exams) {
+				term.scholastic[sub.id][ex.id] = { status: 'NORMAL', marks: '28', grace: '' };
+			}
+		}
+		term.scholastic.ENG.WRITT.grace = '7';
+		const student = {
+			id: 's-grace',
+			name: 'Grace Student',
+			class: 'NURSERY',
+			section: 'A',
+			admissionNo: 1
+		};
+		const result = {
+			studentId: student.id,
+			terms: { HALFYR: buildTermPayload(config, 'HALFYR', term) }
+		};
+		const { body } = render(StudentResultCard, {
+			props: { student, result, mode: 'full', theme: 'paper' }
+		});
+		expect(body).toContain('28*(G7)');
+		const graceCell = body.match(/<td[^>]*>[\s\S]*?28\*\(G7\)[\s\S]*?<\/td>/)?.[0];
+		expect(graceCell).toBeTruthy();
+		expect(graceCell).not.toContain('<span');
+		expect([...body.matchAll(/\(G\d+\)/g)]).toHaveLength(1);
+		expect(body).not.toContain('grace-suffix');
+	});
 });

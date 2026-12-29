@@ -704,7 +704,7 @@
 			<div class="flex items-center justify-between gap-1.5">
 				<label
 					class="flex items-center gap-1 text-[10px] font-medium text-violet-200/80"
-					title="Grace marks — shown as (G + number)"
+					title="Grace marks — shown inline as 28*(G7) and added into totals"
 				>
 					<span>G</span>
 					<input
@@ -956,9 +956,9 @@
 				<span
 					class="rounded-md border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-violet-200"
 				>
-					35(G7)
+					28*(G7)
 				</span>
-				Marks with grace (G + number)
+				Marks with grace (added in total)
 			</span>
 			<span class="text-slate-400">Press Enter in a marks box to jump to the next subject.</span>
 		</div>

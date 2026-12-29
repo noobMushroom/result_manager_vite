@@ -291,7 +291,7 @@ export function formatMarksValue(marks, grace) {
 	if (!hasNumericValue(marks)) return '';
 	const base = String(marks).trim();
 	const hasGrace = hasNumericValue(grace) && Number(grace) !== 0;
-	return hasGrace ? `${base}(G${String(grace).trim()})` : base;
+	return hasGrace ? `${base}*(G${String(grace).trim()})` : base;
 }
 
 export function formatMarksCell(cell) {
@@ -322,14 +322,14 @@ export function getSubjectTermPreview(cells, exams) {
 		if (sanitizeStatus(cell.status) !== 'NORMAL') continue;
 		if (hasNumericValue(cell.marks)) {
 			sum += Number(cell.marks);
+			if (hasNumericValue(cell.grace)) graceSum += Number(cell.grace);
 			filled += 1;
 		}
-		if (hasNumericValue(cell.grace)) graceSum += Number(cell.grace);
 	}
 
 	return {
-		label: filled > 0 ? String(sum) : '—',
-		suffix: graceSum !== 0 ? `(G${graceSum})` : '',
+		label: filled > 0 ? String(sum + graceSum) : '—',
+		suffix: '',
 		tone: filled > 0 ? 'normal' : 'muted',
 		filled,
 		total: exams.length
