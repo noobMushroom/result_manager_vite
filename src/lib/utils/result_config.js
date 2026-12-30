@@ -263,32 +263,51 @@ export function toIsoTimestamp(value) {
 	return null;
 }
 
+// Older saves used `setDoc` with literal dot-separated keys (`"terms.I_TERM"`), which
+// Firebase v13 stores as flat top-level field names instead of nested `terms.I_TERM` maps.
+// Normalize those legacy documents so existing Firestore marks are still read correctly.
+export function normalizeResultDocument(stored) {
+	if (!stored || typeof stored !== 'object') return stored;
+	const legacyEntries = Object.entries(stored).filter(
+		([key, value]) =>
+			key.startsWith('terms.') && key.length > 6 && value && typeof value === 'object'
+	);
+	if (legacyEntries.length === 0) return stored;
+	const terms = { ...(stored.terms && typeof stored.terms === 'object' ? stored.terms : {}) };
+	for (const [key, value] of legacyEntries) {
+		const termId = key.slice(6);
+		if (!(termId in terms)) terms[termId] = value;
+	}
+	return { ...stored, terms };
+}
+
 export function createStudentDraft(student, config, stored = null) {
+	const source = normalizeResultDocument(stored);
 	const terms = {};
 	const termUpdatedAt = {};
 	for (const term of getTermsForClass(config)) {
-		terms[term.id] = mergeTermDraft(config, term.id, stored?.terms?.[term.id]);
+		terms[term.id] = mergeTermDraft(config, term.id, source?.terms?.[term.id]);
 		termUpdatedAt[term.id] =
-			stored?.termUpdatedAt?.[term.id] ??
-			toIsoTimestamp(stored?.terms?.[term.id]?.updatedAt) ??
-			(stored?.terms?.[term.id] ? toIsoTimestamp(stored?.updatedAt) : null) ??
+			source?.termUpdatedAt?.[term.id] ??
+			toIsoTimestamp(source?.terms?.[term.id]?.updatedAt) ??
+			(source?.terms?.[term.id] ? toIsoTimestamp(source?.updatedAt) : null) ??
 			null;
 	}
 	const draft = {
 		studentId: student?.id ?? null,
 		class: student?.class ?? '',
 		section: student?.section || 'None',
-		updatedAt: toIsoTimestamp(stored?.updatedAt),
+		updatedAt: toIsoTimestamp(source?.updatedAt),
 		termUpdatedAt,
 		coUpdatedAt:
-			stored?.coUpdatedAt ??
-			toIsoTimestamp(stored?.coScholasticUpdatedAt) ??
-			(stored?.coScholastic ? toIsoTimestamp(stored?.updatedAt) : null) ??
+			source?.coUpdatedAt ??
+			toIsoTimestamp(source?.coScholasticUpdatedAt) ??
+			(source?.coScholastic ? toIsoTimestamp(source?.updatedAt) : null) ??
 			null,
 		terms
 	};
 	if (config && getReportFamily(config) !== REPORT_FORMATS.KG.id) {
-		draft.coScholastic = mergeYearlyCoScholasticDraft(stored?.coScholastic, stored?.terms);
+		draft.coScholastic = mergeYearlyCoScholasticDraft(source?.coScholastic, source?.terms);
 	}
 	return draft;
 }

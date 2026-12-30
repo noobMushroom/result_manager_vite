@@ -9,7 +9,11 @@
 	import { formatResultError } from '#lib/firebase/results.js';
 	import { sortStudents } from '#lib/utils/grade.js';
 	import { computeClassRanks } from '#lib/utils/class_ranks.js';
-	import { subscribeToClassResults, subscribeToStudentResult } from '#lib/utils/result_live.js';
+	import {
+		fetchStudentResultFromServer,
+		subscribeToClassResults,
+		subscribeToStudentResult
+	} from '#lib/utils/result_live.js';
 	import {
 		buildCoScholasticPayload,
 		buildTermPayload,
@@ -34,6 +38,7 @@
 	let resultLoading = $state(false);
 	let cloudDoc = $state(null);
 	let cloudError = $state('');
+	let userClasses = $state('');
 	let cachedResult = $state(false);
 	let mergedDraft = $state(null);
 	let cloudDraft = $state(null);
@@ -137,6 +142,28 @@
 		}
 	}
 
+	function listenToResult(stu, cfg, token, onFirstEvent = null) {
+		unsubscribeResult?.();
+		unsubscribeResult = null;
+		if (token !== resultLoadToken || !$currentUser) {
+			onFirstEvent?.();
+			return;
+		}
+		unsubscribeResult = subscribeToStudentResult(
+			stu.id,
+			(cloud, fromCache) => {
+				if (token === resultLoadToken) applyCloudResult(stu, cfg, cloud, fromCache);
+				onFirstEvent?.();
+			},
+			(err) => {
+				console.error(err);
+				if (token === resultLoadToken)
+					applyCloudResult(stu, cfg, null, false, formatResultError(err));
+				onFirstEvent?.();
+			}
+		);
+	}
+
 	// Live Firestore listener: marks saved on another device appear in the result sheet
 	// without a manual reload, while unsaved local drafts stay merged term-by-term.
 	async function loadResultData(stu, cfg, uid, token) {
@@ -151,21 +178,7 @@
 			applyCloudResult(stu, cfg, null);
 			return;
 		}
-		await new Promise((done) => {
-			unsubscribeResult = subscribeToStudentResult(
-				stu.id,
-				(cloud, fromCache) => {
-					if (token === resultLoadToken) applyCloudResult(stu, cfg, cloud, fromCache);
-					done();
-				},
-				(err) => {
-					console.error(err);
-					if (token === resultLoadToken)
-						applyCloudResult(stu, cfg, null, false, formatResultError(err));
-					done();
-				}
-			);
-		});
+		await new Promise((done) => listenToResult(stu, cfg, token, done));
 	}
 
 	async function loadStudent(id, user) {
@@ -190,6 +203,11 @@
 			]);
 			if (token !== loadToken) return;
 			const classes = !user || isAdminRole(profile?.role) ? null : getAssignedClasses(profile);
+			userClasses = !user
+				? 'signed out'
+				: classes === null
+					? 'all classes (admin)'
+					: classes.join(', ') || 'no assigned classes';
 			if (record && (classes === null || classes.includes(record.class))) {
 				student = record;
 				allowed = true;
@@ -227,9 +245,31 @@
 		await loadResultData(student, config, $currentUser?.uid ?? null, token);
 	}
 
+	// Bypass the local cache and force a real Firestore server read. This fetches the
+	// saved document immediately and surfaces exact Firestore errors when offline/denied.
 	async function refreshFromFirestore() {
 		if (!student || !config || resultLoading) return;
-		await Promise.all([retryResultLoad(), student.class ? loadClassmates(student.class) : null]);
+		const token = resultLoadToken;
+		const stu = student;
+		const cfg = config;
+		resultLoading = true;
+		cloudError = '';
+		cachedResult = false;
+		clearTimeout(cachedNoticeTimer);
+		unsubscribeResult?.();
+		unsubscribeResult = null;
+		try {
+			const cloud = await fetchStudentResultFromServer(stu.id);
+			if (token === resultLoadToken) applyCloudResult(stu, cfg, cloud, false);
+		} catch (err) {
+			console.error(err);
+			if (token === resultLoadToken)
+				applyCloudResult(stu, cfg, null, false, formatResultError(err));
+		} finally {
+			resultLoading = false;
+		}
+		if (token === resultLoadToken) listenToResult(stu, cfg, token);
+		if (stu.class) await loadClassmates(stu.class);
 	}
 
 	let classmateIndex = $derived(classmates.findIndex((s) => s.id === student?.id));
@@ -444,6 +484,7 @@
 						<p class="mt-1 text-[11px] text-slate-500">
 							{#if $currentUser?.email}
 								Signed in as <span class="text-slate-300">{$currentUser.email}</span>
+								· access: <span class="text-slate-300">{userClasses}</span>
 								{#if cloudDoc?.updatedByEmail && cloudDoc.updatedByEmail !== $currentUser.email}
 									· <span class="text-amber-300">
 										last saved by {cloudDoc.updatedByEmail}
@@ -563,8 +604,15 @@
 								<p class="mt-0.5 break-words text-rose-200/90">{cloudError}</p>
 								{#if cloudError.includes('permission-denied')}
 									<p class="mt-1 text-rose-200/80">
-										Check that this device is signed in with a teacher/admin account in Firestore
-										and that <code>firestore.rules</code> is published.
+										Check that this device is signed in with the teacher/admin Google account that
+										has a <code>users/&lt;uid&gt;</code> document with this class assigned, and that
+										<code>firestore.rules</code> is published.
+									</p>
+								{:else if cloudError.includes('unavailable')}
+									<p class="mt-1 text-rose-200/80">
+										Firestore server could not be reached. Check your internet connection and that <code>
+											firestore.googleapis.com
+										</code> is not blocked on this network.
 									</p>
 								{/if}
 							</div>
@@ -592,8 +640,27 @@
 							class="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"
 						>
 							Offline or reconnecting — showing the last result cached on this device. Click “Reload
-							from Firestore” once connected to fetch the latest saved marks.
+							from Firestore” once connected to force a direct server read and show any exact
+							Firestore error.
 						</p>
+					{:else if cachedResult && !cloudDoc}
+						<div
+							class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"
+						>
+							<p>
+								Firestore returned only cached/empty data — no live server response on this device.
+								Click “Reload from Firestore” to force a direct server read; any exact Firestore
+								error (permission-denied / unavailable) will appear here.
+							</p>
+							<button
+								type="button"
+								onclick={refreshFromFirestore}
+								disabled={resultLoading}
+								class="rounded-lg border border-amber-300/30 bg-amber-500/15 px-3 py-1.5 font-semibold text-amber-100 transition hover:bg-amber-500/25 disabled:opacity-50"
+							>
+								Force server read
+							</button>
+						</div>
 					{:else if !resultLoading && !cloudDoc}
 						<div
 							class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"

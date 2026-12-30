@@ -142,6 +142,27 @@ describe('per-term summary & result model', () => {
 		expect(draft.terms.HALFYR.remark).toBe('Very good, keep it up');
 	});
 
+	it('reads legacy Firestore documents with literal "terms.<id>" field names', () => {
+		const config = getClassResultConfig('NURSERY');
+		const student = { id: 's1', name: 'Test', class: 'NURSERY' };
+		const filled = fillKgTerm(config, 'HALFYR', [
+			[28, 8, 8],
+			[28, 9, 8],
+			[30, 8, 8]
+		]);
+		const legacyCloud = {
+			studentId: 's1',
+			class: 'NURSERY',
+			'terms.HALFYR': {
+				...buildTermPayload(config, 'HALFYR', filled),
+				updatedAt: '2026-12-01T10:00:00.000Z'
+			}
+		};
+		const { draft, cloudDraft } = mergeResultDraftSources(student, config, null, legacyCloud);
+		expect(cloudDraft.terms.HALFYR.scholastic.ENG.WRITT.marks).toBe('28');
+		expect(draft.terms.HALFYR.scholastic.ENG.WRITT.marks).toBe('28');
+	});
+
 	it('never lets an empty local draft hide marks saved to Firestore on another device', () => {
 		const config = getClassResultConfig('NURSERY');
 		const student = { id: 's1', name: 'Test', class: 'NURSERY' };

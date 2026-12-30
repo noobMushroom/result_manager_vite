@@ -6,7 +6,8 @@
 	import { getStudentsByClasses } from '#lib/firebase/students.js';
 	import { authLoading, currentUser } from '#lib/firebase/auth_store.js';
 	import { getAssignedClasses, getCurrentUserProfile, isAdminRole } from '#lib/firebase/users.js';
-	import { formatResultError, getResultsByClasses } from '#lib/firebase/results.js';
+	import { formatResultError } from '#lib/firebase/results.js';
+	import { fetchClassResultsFromServer } from '#lib/utils/result_live.js';
 	import {
 		buildBulkDocumentTitle,
 		buildBulkEntries,
@@ -72,7 +73,7 @@
 		try {
 			const [studentList, cloudResults] = await Promise.all([
 				getStudentsByClasses([target]),
-				getResultsByClasses([target])
+				fetchClassResultsFromServer(target)
 			]);
 			if (token !== loadToken) return;
 

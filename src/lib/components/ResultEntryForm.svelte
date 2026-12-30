@@ -30,11 +30,11 @@
 	import { buildTermReportModel } from '#lib/utils/result_summary.js';
 	import { loadStoredDraft, saveStoredDraft } from '#lib/utils/result_draft.js';
 	import { currentUser } from '#lib/firebase/auth_store.js';
+	import { formatResultError } from '#lib/firebase/results.js';
 	import {
-		formatResultError,
-		getStudentResult,
-		saveStudentResultTerms
-	} from '#lib/firebase/results.js';
+		fetchStudentResultFromServer,
+		saveStudentResultTermsToCloud
+	} from '#lib/utils/result_live.js';
 
 	let { student, ranks = null } = $props();
 
@@ -422,7 +422,7 @@
 		let cloud = null;
 		if (uid) {
 			try {
-				cloud = await getStudentResult(id);
+				cloud = await fetchStudentResultFromServer(id);
 			} catch (err) {
 				console.error(err);
 				if (token === loadToken) cloudLoadError = formatResultError(err);
@@ -529,7 +529,7 @@
 		const coPayload = buildCoScholasticPayload(draft, config);
 
 		try {
-			const nowIso = await saveStudentResultTerms({
+			const nowIso = await saveStudentResultTermsToCloud({
 				student,
 				reportFamily: family,
 				termsPayloads,
