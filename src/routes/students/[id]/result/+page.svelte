@@ -6,13 +6,10 @@
 	import { getStudentById, getStudentsByClasses } from '#lib/firebase/students.js';
 	import { authLoading, currentUser } from '#lib/firebase/auth_store.js';
 	import { getAssignedClasses, getCurrentUserProfile, isAdminRole } from '#lib/firebase/users.js';
-	import {
-		formatResultError,
-		getResultsByClasses,
-		getStudentResult
-	} from '#lib/firebase/results.js';
+	import { formatResultError } from '#lib/firebase/results.js';
 	import { sortStudents } from '#lib/utils/grade.js';
 	import { computeClassRanks } from '#lib/utils/class_ranks.js';
+	import { subscribeToClassResults, subscribeToStudentResult } from '#lib/utils/result_live.js';
 	import {
 		buildCoScholasticPayload,
 		buildTermPayload,
@@ -37,11 +34,16 @@
 	let resultLoading = $state(false);
 	let cloudDoc = $state(null);
 	let cloudError = $state('');
+	let cachedResult = $state(false);
 	let mergedDraft = $state(null);
 	let cloudDraft = $state(null);
 	let includeLocalDraft = $state(true);
 	let loadToken = 0;
 	let resultLoadToken = 0;
+	let classmateLoadToken = 0;
+	let unsubscribeResult = null;
+	let unsubscribeClassResults = null;
+	let cachedNoticeTimer = null;
 
 	let theme = $state('paper');
 	let viewMode = $state('all');
@@ -70,51 +72,100 @@
 			: (cloudDraft ?? createStudentDraft(student, config, null))
 	);
 
+	function applyClassResults(list, results, classKey) {
+		const scoped = sortStudents(list.filter((s) => s.class === classKey));
+		classmates = scoped;
+		classRanks = computeClassRanks({
+			students: scoped,
+			cloudResults: results,
+			loadLocalDraft: loadStoredDraft,
+			config: getClassResultConfig(classKey)
+		});
+	}
+
 	async function loadClassmates(classKey) {
+		const token = ++classmateLoadToken;
+		unsubscribeClassResults?.();
+		unsubscribeClassResults = null;
 		classmatesLoading = true;
 		classmatesError = '';
 		try {
-			const [list, results] = await Promise.all([
-				getStudentsByClasses([classKey]),
-				getResultsByClasses([classKey])
-			]);
-			const scoped = sortStudents(list.filter((s) => s.class === classKey));
-			classmates = scoped;
-			classRanks = computeClassRanks({
-				students: scoped,
-				cloudResults: results,
-				loadLocalDraft: loadStoredDraft,
-				config: getClassResultConfig(classKey)
-			});
+			const list = await getStudentsByClasses([classKey]);
+			if (token !== classmateLoadToken) return;
+			applyClassResults(list, [], classKey);
+			unsubscribeClassResults = subscribeToClassResults(
+				classKey,
+				(results) => {
+					if (token !== classmateLoadToken) return;
+					applyClassResults(list, results, classKey);
+					classmatesLoading = false;
+				},
+				(err) => {
+					if (token !== classmateLoadToken) return;
+					console.error(err);
+					classmatesError = formatResultError(err);
+					classmatesLoading = false;
+				}
+			);
 		} catch (err) {
+			if (token !== classmateLoadToken) return;
 			console.error(err);
 			classmates = [];
 			classRanks = new Map();
 			classmatesError = formatResultError(err);
 		} finally {
-			classmatesLoading = false;
+			if (token === classmateLoadToken) classmatesLoading = false;
 		}
 	}
 
-	async function loadResultData(stu, cfg, uid, token) {
-		resultLoading = true;
-		cloudError = '';
-		const localStored = loadStoredDraft(stu.id);
-		let cloud = null;
-		if (uid) {
-			try {
-				cloud = await getStudentResult(stu.id);
-			} catch (err) {
-				console.error(err);
-				if (token === resultLoadToken) cloudError = formatResultError(err);
-			}
-		}
-		if (token !== resultLoadToken) return;
-		const mergedPair = mergeResultDraftSources(stu, cfg, localStored, cloud);
+	function applyCloudResult(stu, cfg, cloud, fromCache = false, error = '') {
+		const mergedPair = mergeResultDraftSources(stu, cfg, loadStoredDraft(stu.id), cloud);
 		cloudDoc = cloud;
 		cloudDraft = mergedPair.cloudDraft;
 		mergedDraft = mergedPair.draft;
+		cloudError = error;
 		resultLoading = false;
+		clearTimeout(cachedNoticeTimer);
+		if (fromCache && !error) {
+			// Firestore emits a cached snapshot before the server response even when online;
+			// only flag stale cached results if no fresh snapshot arrives shortly.
+			cachedNoticeTimer = setTimeout(() => {
+				cachedResult = true;
+			}, 1500);
+		} else {
+			cachedResult = false;
+		}
+	}
+
+	// Live Firestore listener: marks saved on another device appear in the result sheet
+	// without a manual reload, while unsaved local drafts stay merged term-by-term.
+	async function loadResultData(stu, cfg, uid, token) {
+		resultLoading = true;
+		cloudError = '';
+		cachedResult = false;
+		clearTimeout(cachedNoticeTimer);
+		unsubscribeResult?.();
+		unsubscribeResult = null;
+		if (token !== resultLoadToken) return;
+		if (!uid) {
+			applyCloudResult(stu, cfg, null);
+			return;
+		}
+		await new Promise((done) => {
+			unsubscribeResult = subscribeToStudentResult(
+				stu.id,
+				(cloud, fromCache) => {
+					if (token === resultLoadToken) applyCloudResult(stu, cfg, cloud, fromCache);
+					done();
+				},
+				(err) => {
+					console.error(err);
+					if (token === resultLoadToken)
+						applyCloudResult(stu, cfg, null, false, formatResultError(err));
+					done();
+				}
+			);
+		});
 	}
 
 	async function loadStudent(id, user) {
@@ -164,10 +215,21 @@
 		loadStudent(id, user);
 	});
 
+	$effect(() => () => {
+		clearTimeout(cachedNoticeTimer);
+		unsubscribeResult?.();
+		unsubscribeClassResults?.();
+	});
+
 	async function retryResultLoad() {
 		if (!student || !config) return;
 		const token = ++resultLoadToken;
 		await loadResultData(student, config, $currentUser?.uid ?? null, token);
+	}
+
+	async function refreshFromFirestore() {
+		if (!student || !config || resultLoading) return;
+		await Promise.all([retryResultLoad(), student.class ? loadClassmates(student.class) : null]);
 	}
 
 	let classmateIndex = $derived(classmates.findIndex((s) => s.id === student?.id));
@@ -379,9 +441,29 @@
 							· Section <span class="font-medium text-slate-200">{student.section || 'None'}</span>
 							· Adm No. <span class="font-medium text-slate-200">{student.admissionNo ?? '—'}</span>
 						</p>
+						<p class="mt-1 text-[11px] text-slate-500">
+							{#if $currentUser?.email}
+								Signed in as <span class="text-slate-300">{$currentUser.email}</span>
+								{#if cloudDoc?.updatedByEmail && cloudDoc.updatedByEmail !== $currentUser.email}
+									· <span class="text-amber-300">
+										last saved by {cloudDoc.updatedByEmail}
+									</span>
+								{/if}
+							{:else}
+								Signed out — Firestore results cannot be loaded
+							{/if}
+						</p>
 					</div>
 
 					<div class="flex flex-wrap items-center gap-2 text-xs">
+						<button
+							type="button"
+							onclick={refreshFromFirestore}
+							disabled={resultLoading}
+							class="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 font-semibold text-cyan-100 transition hover:bg-cyan-500/20 disabled:opacity-50"
+						>
+							↻ Reload from Firestore
+						</button>
 						{#if resultLoading}
 							<span
 								class="inline-flex items-center gap-2 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3 py-1.5 font-medium text-indigo-200"
@@ -479,6 +561,12 @@
 									Could not load Firestore results — showing local draft instead
 								</p>
 								<p class="mt-0.5 break-words text-rose-200/90">{cloudError}</p>
+								{#if cloudError.includes('permission-denied')}
+									<p class="mt-1 text-rose-200/80">
+										Check that this device is signed in with a teacher/admin account in Firestore
+										and that <code>firestore.rules</code> is published.
+									</p>
+								{/if}
 							</div>
 							<button
 								type="button"
@@ -493,10 +581,47 @@
 						<p
 							class="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"
 						>
-							You are signed out — only local drafts on this device are shown.
+							You are signed out — only local drafts on this device are shown. Marks saved on your
+							laptop in Firestore require signing in with the same school account here.
 							<a href={resolve('/login')} class="ml-1 font-semibold underline underline-offset-2">
 								Sign in
 							</a>
+						</p>
+					{:else if cachedResult && cloudDoc}
+						<p
+							class="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"
+						>
+							Offline or reconnecting — showing the last result cached on this device. Click “Reload
+							from Firestore” once connected to fetch the latest saved marks.
+						</p>
+					{:else if !resultLoading && !cloudDoc}
+						<div
+							class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"
+						>
+							<p>
+								No saved result document found in Firestore for this student. Check that you are
+								signed in with the same account used on your laptop and that the marks were saved to
+								Firestore.
+							</p>
+							<button
+								type="button"
+								onclick={refreshFromFirestore}
+								disabled={resultLoading}
+								class="rounded-lg border border-amber-300/30 bg-amber-500/15 px-3 py-1.5 font-semibold text-amber-100 transition hover:bg-amber-500/25 disabled:opacity-50"
+							>
+								Retry
+							</button>
+						</div>
+					{/if}
+
+					{#if $currentUser?.email && cloudDoc?.updatedByEmail && cloudDoc.updatedByEmail !== $currentUser.email}
+						<p
+							class="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"
+						>
+							This result was last saved to Firestore by
+							<span class="font-semibold">{cloudDoc.updatedByEmail}</span>, which is different from
+							your current account. Sign in with an authorized teacher/admin account to read and
+							update these marks.
 						</p>
 					{/if}
 

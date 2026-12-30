@@ -393,6 +393,21 @@ function isoMs(iso) {
 	return Number.isNaN(t) ? 0 : t;
 }
 
+function termPayloadHasContent(payload) {
+	if (!payload) return false;
+	for (const cells of Object.values(payload.scholastic ?? {})) {
+		for (const cell of Object.values(cells ?? {})) {
+			if (typeof cell === 'string') {
+				if (cell) return true;
+			} else if (cell && (cell.marks !== null || cell.status !== 'NORMAL' || cell.grace !== null)) {
+				return true;
+			}
+		}
+	}
+	if (['remark', 'result', 'rank', 'attendance'].some((key) => payload[key])) return true;
+	return Object.values(payload.coScholastic ?? {}).some(Boolean);
+}
+
 // Per-term merge of a browser draft and a Firestore document so unsaved local work in one
 // term and newer saved work in another term are both preserved. Returns canonical drafts.
 export function mergeResultDraftSources(student, config, localStored = null, cloudStored = null) {
@@ -407,13 +422,20 @@ export function mergeResultDraftSources(student, config, localStored = null, clo
 			merged.termUpdatedAt[tId] = cloudDraft.termUpdatedAt[tId];
 			continue;
 		}
-		const lContent = JSON.stringify(buildTermPayload(config, tId, localDraft.terms[tId]));
-		const cContent = JSON.stringify(buildTermPayload(config, tId, cloudDraft.terms[tId]));
+		const lPayload = buildTermPayload(config, tId, localDraft.terms[tId]);
+		const cPayload = buildTermPayload(config, tId, cloudDraft.terms[tId]);
+		const lContent = JSON.stringify(lPayload);
+		const cContent = JSON.stringify(cPayload);
 		const lMs = isoMs(localDraft.termUpdatedAt?.[tId]);
 		const cMs = isoMs(cloudDraft.termUpdatedAt?.[tId]);
 		if (lContent === cContent) {
 			merged.terms[tId] = localDraft.terms[tId];
 			merged.termUpdatedAt[tId] = localDraft.termUpdatedAt?.[tId] ?? cloudDraft.termUpdatedAt[tId];
+		} else if (cloudStored && termPayloadHasContent(cPayload) && !termPayloadHasContent(lPayload)) {
+			// An empty local draft must never hide marks already saved to Firestore (e.g. on
+			// another device with a slightly different clock).
+			merged.terms[tId] = cloudDraft.terms[tId];
+			merged.termUpdatedAt[tId] = cloudDraft.termUpdatedAt[tId];
 		} else if (!cloudStored || lMs >= cMs) {
 			merged.terms[tId] = localDraft.terms[tId];
 			merged.termUpdatedAt[tId] = localDraft.termUpdatedAt?.[tId] ?? null;
@@ -429,7 +451,13 @@ export function mergeResultDraftSources(student, config, localStored = null, clo
 		const lMs = isoMs(localDraft?.coUpdatedAt);
 		const cMs = isoMs(cloudDraft.coUpdatedAt);
 		const sameCo = Boolean(lCo) && JSON.stringify(lCo) === JSON.stringify(cCo);
-		if (!localDraft || (cloudStored && !sameCo && cMs > lMs)) {
+		const coHasContent = (value) =>
+			Boolean(value && [value.PROFILE, value.ACTIVITY].some((g) => (g ?? []).some(Boolean)));
+		if (
+			!localDraft ||
+			(cloudStored && coHasContent(cCo) && !coHasContent(lCo)) ||
+			(cloudStored && !sameCo && cMs > lMs)
+		) {
 			merged.coScholastic = cCo;
 			merged.coUpdatedAt = cloudDraft.coUpdatedAt;
 		} else {

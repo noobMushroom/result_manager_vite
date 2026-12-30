@@ -141,6 +141,26 @@ describe('per-term summary & result model', () => {
 		const { draft } = mergeResultDraftSources(student, config, local, cloud);
 		expect(draft.terms.HALFYR.remark).toBe('Very good, keep it up');
 	});
+
+	it('never lets an empty local draft hide marks saved to Firestore on another device', () => {
+		const config = getClassResultConfig('NURSERY');
+		const student = { id: 's1', name: 'Test', class: 'NURSERY' };
+		const cloudTerm = fillKgTerm(config, 'HALFYR', [
+			[28, 8, 8],
+			[28, 9, 8],
+			[30, 8, 8]
+		]);
+		const cloud = createStudentDraft(student, config, null);
+		cloud.terms.HALFYR = cloudTerm;
+		cloud.termUpdatedAt.HALFYR = '2026-12-01T10:00:00.000Z';
+
+		const local = createStudentDraft(student, config, null);
+		// Empty local draft with a newer device clock must not mask saved cloud marks.
+		local.termUpdatedAt.HALFYR = '2026-12-01T11:00:00.000Z';
+
+		const { draft } = mergeResultDraftSources(student, config, local, cloud);
+		expect(draft.terms.HALFYR.scholastic.ENG.WRITT.marks).toBe('28');
+	});
 });
 
 describe('cross-term grand totals (per subject & overall)', () => {

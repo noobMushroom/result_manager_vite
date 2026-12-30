@@ -817,6 +817,16 @@
 						Not saved to Firestore yet
 					</span>
 				{/if}
+				{#if $currentUser}
+					<button
+						type="button"
+						onclick={handleRetryCloud}
+						disabled={cloudLoading || cloudSaving}
+						class="{secondaryButton} disabled:cursor-not-allowed disabled:opacity-40"
+					>
+						↻ Reload from Firestore
+					</button>
+				{/if}
 				<button
 					type="button"
 					onclick={() => {
