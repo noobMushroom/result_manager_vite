@@ -1,5 +1,5 @@
 <script>
-	import { CLASS_KEYS, SECTIONS, sortClassKeys } from '#lib/utils/grade.js';
+	import { CLASS_KEYS, SECTIONS, capitalizeName, sortClassKeys } from '#lib/utils/grade.js';
 	import { addStudent } from '#lib/firebase/students.js';
 	import { authLoading, currentUser } from '#lib/firebase/auth_store.js';
 	import { getAssignedClasses, getCurrentUserProfile, isAdminRole } from '#lib/firebase/users.js';
@@ -54,11 +54,10 @@
 		const formData = new FormData(form);
 
 		const student = {
-			name: String(formData.get('student_name') ?? '').trim(),
+			name: capitalizeName(formData.get('student_name')),
 			admissionNo: String(formData.get('adm_no') ?? '').trim(),
-			motherName: String(formData.get('mother_name') ?? '').trim(),
-			fatherName: String(formData.get('father_name') ?? '').trim(),
-			dob: String(formData.get('dob') ?? '').trim(),
+			motherName: capitalizeName(formData.get('mother_name')),
+			fatherName: capitalizeName(formData.get('father_name')),
 			class: String(formData.get('classkey') ?? '').trim(),
 			section: String(formData.get('sections') ?? '').trim() || 'None'
 		};
@@ -168,11 +167,6 @@
 								class={fieldClass}
 								required
 							/>
-						</div>
-
-						<div>
-							<label for="dob" class={labelClass}>Date of Birth</label>
-							<input id="dob" name="dob" type="date" autocomplete="bday" class={fieldClass} />
 						</div>
 
 						<div>
@@ -341,8 +335,7 @@
 							<div>
 								<p class="font-semibold">Registration submitted</p>
 								<p class="text-emerald-200/80">
-									{submitted.name} · DOB {submitted.dob} · Class {submitted.class} · Section {submitted.section ||
-										'None'}
+									{submitted.name} · Class {submitted.class} · Section {submitted.section || 'None'}
 								</p>
 							</div>
 						</div>

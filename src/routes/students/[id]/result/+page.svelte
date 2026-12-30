@@ -6,8 +6,13 @@
 	import { getStudentById, getStudentsByClasses } from '#lib/firebase/students.js';
 	import { authLoading, currentUser } from '#lib/firebase/auth_store.js';
 	import { getAssignedClasses, getCurrentUserProfile, isAdminRole } from '#lib/firebase/users.js';
-	import { formatResultError, getStudentResult } from '#lib/firebase/results.js';
+	import {
+		formatResultError,
+		getResultsByClasses,
+		getStudentResult
+	} from '#lib/firebase/results.js';
 	import { sortStudents } from '#lib/utils/grade.js';
+	import { computeClassRanks } from '#lib/utils/class_ranks.js';
 	import {
 		buildCoScholasticPayload,
 		buildTermPayload,
@@ -27,6 +32,7 @@
 	let classmates = $state([]);
 	let classmatesLoading = $state(false);
 	let classmatesError = $state('');
+	let classRanks = $state(new Map());
 
 	let resultLoading = $state(false);
 	let cloudDoc = $state(null);
@@ -68,11 +74,22 @@
 		classmatesLoading = true;
 		classmatesError = '';
 		try {
-			const list = await getStudentsByClasses([classKey]);
-			classmates = sortStudents(list.filter((s) => s.class === classKey));
+			const [list, results] = await Promise.all([
+				getStudentsByClasses([classKey]),
+				getResultsByClasses([classKey])
+			]);
+			const scoped = sortStudents(list.filter((s) => s.class === classKey));
+			classmates = scoped;
+			classRanks = computeClassRanks({
+				students: scoped,
+				cloudResults: results,
+				loadLocalDraft: loadStoredDraft,
+				config: getClassResultConfig(classKey)
+			});
 		} catch (err) {
 			console.error(err);
 			classmates = [];
+			classRanks = new Map();
 			classmatesError = formatResultError(err);
 		} finally {
 			classmatesLoading = false;
@@ -108,6 +125,7 @@
 		allowed = false;
 		student = null;
 		classmates = [];
+		classRanks = new Map();
 		classmatesError = '';
 		cloudDoc = null;
 		cloudDraft = null;
@@ -170,6 +188,7 @@
 	}
 
 	let printing = $state(false);
+	let enteringMarks = $state(false);
 	let printBackup = null;
 
 	function beginPrintLayout() {
@@ -257,8 +276,21 @@
 
 			{#if student && allowed}
 				<div class="flex flex-wrap items-center gap-2">
+					{#if enteringMarks}
+						<span
+							role="status"
+							class="inline-flex items-center gap-2 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2 text-xs font-semibold text-indigo-200"
+						>
+							<span
+								class="size-3 animate-spin rounded-full border-2 border-indigo-300 border-t-transparent"
+								aria-hidden="true"
+							></span>
+							Opening marks editor…
+						</span>
+					{/if}
 					<a
 						href={resolve(`/students/${student.id}`)}
+						onclick={() => (enteringMarks = true)}
 						class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-white/30 hover:bg-white/10 hover:text-white"
 					>
 						<svg
@@ -502,6 +534,7 @@
 				<StudentResultCard
 					{student}
 					result={displayResult}
+					ranks={classRanks.get(String(student.id)) ?? null}
 					bind:theme
 					bind:viewMode
 					bind:selectedTerm

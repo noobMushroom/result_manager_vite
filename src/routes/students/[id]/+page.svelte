@@ -5,7 +5,11 @@
 	import { getStudentById, getStudentsByClasses } from '#lib/firebase/students.js';
 	import { authLoading, currentUser } from '#lib/firebase/auth_store.js';
 	import { getAssignedClasses, getCurrentUserProfile, isAdminRole } from '#lib/firebase/users.js';
+	import { formatResultError, getResultsByClasses } from '#lib/firebase/results.js';
 	import { sortStudents } from '#lib/utils/grade.js';
+	import { computeClassRanks } from '#lib/utils/class_ranks.js';
+	import { getClassResultConfig } from '#lib/utils/result_config.js';
+	import { loadStoredDraft } from '#lib/utils/result_draft.js';
 	import ResultEntryForm from '#lib/components/ResultEntryForm.svelte';
 
 	let student = $state(null);
@@ -16,17 +20,29 @@
 	let classmates = $state([]);
 	let classmatesLoading = $state(false);
 	let classmatesError = $state('');
+	let classRanks = $state(new Map());
 
 	async function loadClassmates(classKey) {
 		classmatesLoading = true;
 		classmatesError = '';
 		try {
-			const list = await getStudentsByClasses([classKey]);
-			classmates = sortStudents(list.filter((s) => s.class === classKey));
+			const [list, results] = await Promise.all([
+				getStudentsByClasses([classKey]),
+				getResultsByClasses([classKey])
+			]);
+			const scoped = sortStudents(list.filter((s) => s.class === classKey));
+			classmates = scoped;
+			classRanks = computeClassRanks({
+				students: scoped,
+				cloudResults: results,
+				loadLocalDraft: loadStoredDraft,
+				config: getClassResultConfig(classKey)
+			});
 		} catch (err) {
 			console.error(err);
 			classmates = [];
-			classmatesError = err?.message || 'Could not load classmates for quick switching.';
+			classRanks = new Map();
+			classmatesError = formatResultError(err);
 		} finally {
 			classmatesLoading = false;
 		}
@@ -87,18 +103,6 @@
 		openStudent(event.currentTarget.value);
 	}
 
-	function formatDob(value) {
-		if (!value || typeof value !== 'string') return '—';
-		const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-		if (!match) return value;
-		const [, year, month, day] = match.map(Number);
-		return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
-
 	const switchButton =
 		'inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40';
 </script>
@@ -139,9 +143,19 @@
 		</a>
 
 		{#if loading}
-			<div role="status" class="mt-6 animate-pulse space-y-4">
-				<div class="h-40 rounded-2xl border border-white/10 bg-slate-900/70"></div>
-				<div class="h-64 rounded-2xl border border-white/10 bg-slate-900/70"></div>
+			<div
+				role="status"
+				aria-live="polite"
+				class="mt-6 flex flex-col items-center justify-center gap-3 rounded-2xl border border-indigo-400/20 bg-slate-900/70 px-6 py-16 text-center"
+			>
+				<span
+					class="size-7 animate-spin rounded-full border-2 border-indigo-400 border-t-transparent"
+					aria-hidden="true"
+				></span>
+				<p class="text-sm font-semibold text-slate-100">Loading student and saved marks…</p>
+				<p class="text-xs text-slate-400">
+					Fetching details from Firestore — this usually takes just a moment.
+				</p>
 			</div>
 		{:else if error}
 			<div
@@ -262,13 +276,7 @@
 					<p class="mt-2 text-xs text-amber-200/80">{classmatesError}</p>
 				{/if}
 
-				<dl class="mt-5 grid grid-cols-1 gap-3 border-t border-white/10 pt-5 sm:grid-cols-3">
-					<div class="rounded-xl bg-slate-800/40 px-3.5 py-3">
-						<dt class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-							Date of Birth
-						</dt>
-						<dd class="mt-1 text-sm font-medium text-slate-100">{formatDob(student.dob)}</dd>
-					</div>
+				<dl class="mt-5 grid grid-cols-1 gap-3 border-t border-white/10 pt-5 sm:grid-cols-2">
 					<div class="rounded-xl bg-slate-800/40 px-3.5 py-3">
 						<dt class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
 							Mother's Name
@@ -285,7 +293,7 @@
 			</section>
 
 			<div class="mt-6">
-				<ResultEntryForm {student} />
+				<ResultEntryForm {student} ranks={classRanks.get(String(student.id)) ?? null} />
 			</div>
 		{/if}
 	</div>

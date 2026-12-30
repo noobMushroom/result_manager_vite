@@ -46,6 +46,11 @@ export function getTermLabel(termId) {
 	return TERMS.find((t) => t.id === termId)?.name ?? termId;
 }
 
+// Attendance is recorded only once a year, on the Annual term (II_TERM for classes I-VIII, ANN for KG).
+export function isAnnualTerm(config, termId) {
+	return getReportFamily(config) === REPORT_FORMATS.KG.id ? termId === 'ANN' : termId === 'II_TERM';
+}
+
 export function getMaxMarksForTerm(maxMarks, termId) {
 	if (typeof maxMarks === 'number') return maxMarks;
 	if (maxMarks && typeof maxMarks === 'object') {
@@ -201,6 +206,7 @@ export function mergeTermDraft(config, termId, stored) {
 	}
 
 	for (const key of ['remark', 'result', 'rank', 'attendance']) {
+		if (key === 'attendance' && !isAnnualTerm(config, termId)) continue;
 		if (typeof stored[key] === 'string') fresh[key] = stored[key];
 	}
 
@@ -476,7 +482,7 @@ export function buildTermPayload(config, termId, termDraft) {
 		remark: cleanText(source.remark),
 		result: cleanText(source.result),
 		rank: cleanText(source.rank),
-		attendance: cleanText(source.attendance)
+		attendance: isAnnualTerm(config, termId) ? cleanText(source.attendance) : null
 	};
 
 	if (getReportFamily(config) === REPORT_FORMATS.KG.id) {

@@ -5,7 +5,8 @@
 		getHiddenCoScholasticNamesForTerm,
 		getReportFamily,
 		getTermsForClass,
-		createStudentDraft
+		createStudentDraft,
+		isAnnualTerm
 	} from '#lib/utils/result_config.js';
 	import {
 		averageGradeLabel,
@@ -38,7 +39,8 @@
 		theme = $bindable('paper'),
 		viewMode = $bindable('all'),
 		selectedTerm = $bindable(''),
-		showControls = true
+		showControls = true,
+		ranks = null
 	} = $props();
 
 	const gradeScale = getGradeScaleDisplay();
@@ -89,11 +91,21 @@
 	});
 
 	let grandTotals = $derived(buildGrandTotals(termEntries));
-	let grandDenominator = $derived(
-		grandTotals.activeMax > 0 ? grandTotals.activeMax : grandTotals.fullMax
-	);
+	// Annual/final percentage is always out of the full-year max (minus any ML exclusions).
+	let grandDenominator = $derived(grandTotals.fullMax);
 	let yearChartHeight = $derived(!isKg ? 476 : kgMatrix.length >= 11 ? 406 : 428);
-	let yearProgress = $derived(buildYearProgressReport(config, termEntries, 700, yearChartHeight));
+	let yearProgress = $derived.by(() => {
+		const report = buildYearProgressReport(config, termEntries, 700, yearChartHeight);
+		if (!ranks?.terms) return report;
+		return {
+			...report,
+			milestones: report.milestones.map((m) => {
+				const termId =
+					termEntries.find((e) => e.model.exams.some((ex) => ex.id === m.termId))?.id ?? m.termId;
+				return { ...m, rank: ranks.terms[termId] ?? m.rank };
+			})
+		};
+	});
 	let roomyMarksClass = $derived(
 		scholasticMatrix.length === 3
 			? 'roomy-marks roomy-3'
@@ -656,14 +668,12 @@
 							></span>
 							Scholastic Area
 						</h3>
-						<span class="text-[10px] {isDark ? 'text-slate-400' : 'text-slate-500'}">
-							{#if viewMode === 'single' && activeTermEntry}
+						{#if viewMode === 'single' && activeTermEntry}
+							<span class="text-[10px] {isDark ? 'text-slate-400' : 'text-slate-500'}">
 								{activeTermEntry.name} · {activeTermEntry.model.filledCount}/
 								{activeTermEntry.model.totalCount} entered
-							{:else}
-								Grand Total out of {grandTotals.perSubjectMax} per subject
-							{/if}
-						</span>
+							</span>
+						{/if}
 					</div>
 
 					<div
@@ -702,7 +712,7 @@
 											<th
 												rowspan="2"
 												scope="col"
-												title="Grand Total per subject across {termEntries.length} terms (out of {grandTotals.perSubjectMax})"
+												title="Grand Total across all terms"
 												class="grand-col min-w-[62px] border-l-2 px-1.5 py-1.5 text-[10px] font-bold tracking-wider uppercase {isDark
 													? 'border-white/15 bg-indigo-500/20 text-indigo-100'
 													: 'border-slate-300 bg-indigo-100/65 text-indigo-950'}"
@@ -710,9 +720,6 @@
 											>
 												GRAND
 												<span class="block">TOTAL</span>
-												<span class="block text-xs font-extrabold">
-													{grandTotals.perSubjectMax}
-												</span>
 											</th>
 										</tr>
 										<tr class="border-b {isDark ? 'border-white/15' : 'border-slate-300'}">
@@ -735,7 +742,7 @@
 													</th>
 												{/each}
 												<th
-													title="{entry.name} total (out of {entry.model.maxTotal})"
+													title="{entry.name} total (out of {entry.model.termTotal.max})"
 													class="min-w-[52px] border-l-2 px-1 py-1 text-[10px] font-bold {isDark
 														? 'border-white/15 bg-indigo-500/15 text-indigo-100'
 														: 'border-slate-300 bg-indigo-50/55 text-indigo-900'}"
@@ -982,9 +989,6 @@
 							>
 								Grand Total
 							</span>
-							<span class="text-[10px] {isDark ? 'text-slate-400' : 'text-slate-500'}">
-								Per subject out of {grandTotals.perSubjectMax} ({termEntries.length} terms)
-							</span>
 						</div>
 						<div class="flex flex-wrap items-center gap-2.5 text-xs">
 							<span
@@ -1013,9 +1017,6 @@
 							></span>
 							Term Result &amp; Remarks
 						</h3>
-						<span class="text-[10px] {isDark ? 'text-slate-400' : 'text-slate-500'}">
-							Percentage auto-calculated from term marks
-						</span>
 					</div>
 
 					<div
@@ -1119,7 +1120,7 @@
 												? 'text-slate-100'
 												: 'text-slate-800'}"
 										>
-											{entry.model.summary.rank || '—'}
+											{ranks ? ranks.terms?.[entry.id] || '—' : entry.model.summary.rank || '—'}
 										</td>
 									{/each}
 								</tr>
@@ -1162,7 +1163,7 @@
 										<td
 											class="px-2 py-1.5 font-medium {isDark ? 'text-slate-200' : 'text-slate-700'}"
 										>
-											{entry.model.summary.attendance || '—'}
+											{isAnnualTerm(config, entry.id) ? entry.model.summary.attendance || '—' : '—'}
 										</td>
 									{/each}
 								</tr>

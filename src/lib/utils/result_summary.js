@@ -11,6 +11,7 @@ import {
 	getSubjectTermPreview,
 	getTermsForClass,
 	hasNumericValue,
+	isAnnualTerm,
 	isGradeExamApplicable
 } from './result_config.js';
 
@@ -67,7 +68,8 @@ function cleanTermText(value) {
 	return typeof value === 'string' ? value.trim() : '';
 }
 
-function buildMarkCellView(cell, examId) {
+function buildMarkCellView(cell, exam) {
+	const examId = exam.id;
 	const status = cell?.status ?? 'NORMAL';
 	if (status === 'MEDICAL') {
 		return {
@@ -76,11 +78,20 @@ function buildMarkCellView(cell, examId) {
 			graceLabel: '',
 			tone: 'medical',
 			applicable: true,
-			recorded: true
+			recorded: true,
+			excludedMax: Number(exam.maxMarks) || 0
 		};
 	}
 	if (status === 'ABSENT') {
-		return { examId, text: 'AB', graceLabel: '', tone: 'absent', applicable: true, recorded: true };
+		return {
+			examId,
+			text: 'AB',
+			graceLabel: '',
+			tone: 'absent',
+			applicable: true,
+			recorded: true,
+			excludedMax: 0
+		};
 	}
 	const hasMarks = hasNumericValue(cell?.marks);
 	const hasGrace = hasNumericValue(cell?.grace) && Number(cell.grace) !== 0;
@@ -90,28 +101,34 @@ function buildMarkCellView(cell, examId) {
 		graceLabel: '',
 		tone: hasMarks || hasGrace ? 'normal' : 'muted',
 		applicable: true,
-		recorded: hasMarks
+		recorded: hasMarks,
+		excludedMax: 0
 	};
 }
 
-function sumMarkCells(subjectCells, examIds) {
+function sumMarkCells(subjectCells, exams) {
 	let sum = 0;
 	let graceSum = 0;
 	let count = 0;
-	for (const examId of examIds) {
-		const cell = subjectCells?.[examId];
-		if (!cell || (cell.status ?? 'NORMAL') !== 'NORMAL') continue;
+	let effectiveMax = 0;
+	for (const exam of exams) {
+		const cell = subjectCells?.[exam.id];
+		const status = cell?.status ?? 'NORMAL';
+		if (status === 'MEDICAL') continue; // ML removes this exam's max from every denominator.
+		effectiveMax += Number(exam.maxMarks) || 0;
+		if (status !== 'NORMAL' || !cell) continue;
 		if (hasNumericValue(cell.marks)) {
 			sum += Number(cell.marks);
 			if (hasNumericValue(cell.grace)) graceSum += Number(cell.grace);
 			count += 1;
 		}
 	}
-	return { sum: sum + graceSum, graceSum, count };
+	return { sum: sum + graceSum, graceSum, count, effectiveMax };
 }
 
 // Pure view model for one term's scholastic area (+ KG term co-scholastic).
-// Grace marks are added into totals; marks cells display them inline as 28*(G7).
+// Grace marks are added into totals; ML cells remove their max from all denominators;
+// marks cells display grace inline as 28*(G7).
 export function buildTermReportModel(config, termId, termDraft) {
 	const family = getReportFamily(config);
 	const exams = getExamsForTerm(config, termId).map((e) => ({
@@ -119,7 +136,6 @@ export function buildTermReportModel(config, termId, termDraft) {
 		shortName: getExamShortLabel(e.id)
 	}));
 	const maxTotal = getSubjectMaxForTerm(exams);
-	const examIds = exams.map((e) => e.id);
 	const subjects = getScholasticSubjects(config);
 
 	let filledCount = 0;
@@ -180,15 +196,15 @@ export function buildTermReportModel(config, termId, termDraft) {
 			};
 		}
 
-		const cells = exams.map((exam) => buildMarkCellView(rawCells[exam.id], exam.id));
+		const cells = exams.map((exam) => buildMarkCellView(rawCells[exam.id], exam));
 		for (const c of cells) {
 			totalCount += 1;
 			if (c.recorded) filledCount += 1;
 		}
 
 		const preview = getSubjectTermPreview(rawCells, exams);
-		const sumInfo = sumMarkCells(rawCells, examIds);
-		marksMaxSum += maxTotal;
+		const sumInfo = sumMarkCells(rawCells, exams);
+		marksMaxSum += sumInfo.effectiveMax;
 		marksTotalSum += sumInfo.sum;
 		marksCountSum += sumInfo.count;
 		marksGraceSum += sumInfo.graceSum;
@@ -204,10 +220,13 @@ export function buildTermReportModel(config, termId, termDraft) {
 				label: sumInfo.count > 0 ? preview.label : '',
 				suffix: preview.suffix,
 				tone: preview.tone === 'normal' ? 'total' : preview.tone,
-				max: maxTotal,
+				max: sumInfo.effectiveMax,
 				value: sumInfo.count > 0 ? sumInfo.sum : null,
 				grace: sumInfo.graceSum,
-				percent: sumInfo.count > 0 && maxTotal > 0 ? (sumInfo.sum / maxTotal) * 100 : null
+				percent:
+					sumInfo.count > 0 && sumInfo.effectiveMax > 0
+						? (sumInfo.sum / sumInfo.effectiveMax) * 100
+						: null
 			}
 		};
 	});
@@ -216,10 +235,14 @@ export function buildTermReportModel(config, termId, termDraft) {
 		let sum = 0;
 		let rawSum = 0;
 		let count = 0;
+		let effectiveMax = 0;
 		for (const row of rows) {
 			if (row.type !== 'MARKS') continue;
 			const cell = termDraft?.scholastic?.[row.id]?.[exam.id];
-			if (!cell || (cell.status ?? 'NORMAL') !== 'NORMAL') continue;
+			const status = cell?.status ?? 'NORMAL';
+			if (status === 'MEDICAL') continue; // ML removes this exam's max for this subject.
+			effectiveMax += Number(exam.maxMarks) || 0;
+			if (status !== 'NORMAL' || !cell) continue;
 			if (hasNumericValue(cell.marks)) {
 				const marks = Number(cell.marks);
 				sum += marks + (hasNumericValue(cell.grace) ? Number(cell.grace) : 0);
@@ -233,7 +256,8 @@ export function buildTermReportModel(config, termId, termDraft) {
 			rawLabel: count > 0 ? String(rawSum) : '',
 			suffix: '',
 			count,
-			max: exam.maxMarks
+			max: exam.maxMarks,
+			effectiveMax
 		};
 	});
 
@@ -271,7 +295,7 @@ export function buildTermReportModel(config, termId, termDraft) {
 		summary: {
 			result: cleanTermText(termDraft?.result),
 			rank: cleanTermText(termDraft?.rank),
-			attendance: cleanTermText(termDraft?.attendance),
+			attendance: isAnnualTerm(config, termId) ? cleanTermText(termDraft?.attendance) : '',
 			remark: cleanTermText(termDraft?.remark)
 		},
 		remark: cleanTermText(termDraft?.remark),
@@ -299,9 +323,9 @@ export function averageGradeLabel(grades) {
 }
 
 // Cross-term grand totals for the all-terms marks table.
-// Per-subject max = sum of term subject maxima (Nursery 150, LKG 200, UKG 300, classes 1-8: 200).
-// Overall denominator follows the original cards: sum of max marks of terms that have entered marks
-// (full year max when all terms are entered: 450 Nursery, 600 LKG, 1200 UKG, 1400/1600/1800 for 1-8).
+// ML cells reduce every denominator (per subject and overall); final percentage is always out of
+// the full-year maximum (450 Nursery, 600 LKG, 1200 UKG, 1400/1600/1800 for classes 1-8),
+// minus any ML exclusions.
 export function buildGrandTotals(termEntries) {
 	if (!termEntries?.length) {
 		return {
@@ -375,7 +399,8 @@ export function buildGrandTotals(termEntries) {
 	let anyMarks = false;
 	for (const entry of termEntries) {
 		const tt = entry.model.termTotal;
-		perSubjectMax += entry.model.maxTotal ?? 0;
+		const firstMarksRow = entry.model.rows.find((r) => r.type === 'MARKS');
+		perSubjectMax += firstMarksRow?.total?.max ?? entry.model.maxTotal ?? 0;
 		fullMax += tt.max ?? 0;
 		if (tt.value !== null && tt.value !== undefined) {
 			anyMarks = true;
@@ -383,14 +408,13 @@ export function buildGrandTotals(termEntries) {
 			activeMax += tt.max ?? 0;
 		}
 	}
-	const denominator = activeMax > 0 ? activeMax : fullMax;
 	return {
 		bySubject,
 		marksSum: anyMarks ? marksSum : null,
 		fullMax,
 		activeMax,
 		perSubjectMax,
-		percentageLabel: anyMarks && denominator > 0 ? ((marksSum / denominator) * 100).toFixed(2) : ''
+		percentageLabel: anyMarks && fullMax > 0 ? ((marksSum / fullMax) * 100).toFixed(2) : ''
 	};
 }
 
@@ -498,9 +522,10 @@ function buildPrimaryMilestones(config, entries) {
 			const exam = (entry.model?.exams ?? []).find((ex) => ex.id === m.examId);
 			if (!exam) continue;
 			perSubjectMax = Number(exam.maxMarks) || 0;
-			max += perSubjectMax * marksSubjectCount;
 			const et = (entry.model?.termTotal?.examTotals ?? []).find((e) => e.examId === m.examId);
-			if (et && et.rawLabel !== '') {
+			if (!et) continue;
+			max += et.effectiveMax ?? perSubjectMax * marksSubjectCount;
+			if (et.rawLabel !== '') {
 				sum += Number(et.rawLabel);
 				count += et.count ?? 0;
 			}
@@ -538,11 +563,13 @@ export function buildYearProgressReport(config, termEntries, width = 700, height
 	const milestones = isKg ? buildKgMilestones(entries) : buildPrimaryMilestones(config, entries);
 
 	const hasAnyMarks = milestones.some((m) => m.hasMarks);
-	const overallValue = milestones.reduce(
-		(s, m) => s + (m.hasMarks && m.value !== null ? m.value : 0),
-		0
-	);
-	const overallMax = milestones.reduce((s, m) => s + (m.hasMarks ? m.max : 0), 0);
+	// Final/annual percentage is always out of the full-year maximum (minus ML exclusions),
+	// matching the report card's grand total (e.g. 1800 for classes III-VIII, 600 for LKG).
+	const overallValue = entries.reduce((s, e) => {
+		const v = e.model?.termTotal?.value;
+		return s + (v !== null && v !== undefined ? Number(v) : 0);
+	}, 0);
+	const overallMax = entries.reduce((s, e) => s + (Number(e.model?.termTotal?.max) || 0), 0);
 	const overallPercent = hasAnyMarks && overallMax > 0 ? (overallValue / overallMax) * 100 : null;
 
 	const padL = 50;

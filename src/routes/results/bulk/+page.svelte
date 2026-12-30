@@ -16,6 +16,8 @@
 		pickInitialBulkClass
 	} from '#lib/utils/bulk_print.js';
 	import { loadStoredDraft } from '#lib/utils/result_draft.js';
+	import { getClassResultConfig } from '#lib/utils/result_config.js';
+	import { computeClassRanks } from '#lib/utils/class_ranks.js';
 	import StudentResultCard from '#lib/components/StudentResultCard.svelte';
 
 	let profile = $state(null);
@@ -24,6 +26,7 @@
 	let selectedClass = $state('');
 
 	let entries = $state([]);
+	let classRanks = $state(new Map());
 	let selectedIds = new SvelteSet();
 	let searchQuery = $state('');
 
@@ -73,6 +76,12 @@
 			]);
 			if (token !== loadToken) return;
 
+			classRanks = computeClassRanks({
+				students: studentList,
+				cloudResults,
+				loadLocalDraft: loadStoredDraft,
+				config: getClassResultConfig(target)
+			});
 			const previousSelected = new SvelteSet(selectedIds);
 			entries = buildBulkEntries({
 				classKey: target,
@@ -661,6 +670,7 @@
 					<StudentResultCard
 						student={entry.student}
 						result={entry.draft}
+						ranks={classRanks.get(String(entry.student.id)) ?? null}
 						mode="full"
 						theme={bulkTheme}
 						viewMode={bulkViewMode}

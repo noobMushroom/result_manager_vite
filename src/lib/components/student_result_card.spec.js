@@ -107,11 +107,18 @@ describe('StudentResultCard rendering', () => {
 			expect(mastheadClassHtml).toContain(
 				cls === 'NURSERY' ? 'NURSERY' : cls === 'LKG' ? 'L.K.G' : cls === 'UKG' ? 'U.K.G' : cls
 			);
-			// No percentage beside Grand Total value
+			// No percentage beside Grand Total value and no confusing denominator/explanatory lines
 			const gtStart = body.indexOf('data-testid="grand-total-bar"');
 			const gtEnd = body.indexOf('data-testid="grand-total-value"');
 			const gtSection = body.slice(gtStart, body.indexOf('</div></div></section>', gtEnd));
 			expect(gtSection).not.toContain('%');
+			expect(body).not.toContain('Grand Total out of');
+			expect(body).not.toContain('Per subject out of');
+			expect(body).not.toContain('Percentage auto-calculated from term marks');
+			// Attendance shown only for the Annual term
+			const summaryStart = body.indexOf('data-testid="term-summary-table"');
+			const summaryHtml = body.slice(summaryStart, summaryStart + 12000);
+			expect(summaryHtml.match(/180\/200/g)?.length ?? 0).toBe(1);
 			// Page 2 (duplex back) carries no school name or student identity
 			const backHtml = body.slice(body.indexOf('data-testid="result-sheet-back"'));
 			expect(backHtml).not.toContain('SAINT JAMES SCHOOL');
@@ -161,5 +168,52 @@ describe('StudentResultCard rendering', () => {
 		expect(graceCell).not.toContain('<span');
 		expect([...body.matchAll(/\(G\d+\)/g)]).toHaveLength(1);
 		expect(body).not.toContain('grace-suffix');
+	});
+
+	it('uses auto class ranks when ranks prop is supplied and full-year ML-adjusted grand denominator', () => {
+		const config = getClassResultConfig('VI');
+		const t1 = createTermDraft(config, 'I_TERM');
+		const t2 = createTermDraft(config, 'II_TERM');
+		const marksSubjects = getScholasticSubjects(config)
+			.filter((s) => s.type === 'MARKS')
+			.map((s) => s.id);
+		for (const sub of marksSubjects) {
+			t1.scholastic[sub].UT1 = { status: 'NORMAL', marks: 28, grace: '' };
+			t1.scholastic[sub].HALFYREX = { status: 'NORMAL', marks: 65, grace: '' };
+			t2.scholastic[sub].UT2 = { status: 'NORMAL', marks: 26, grace: '' };
+			t2.scholastic[sub].ANNEX = { status: 'NORMAL', marks: 65, grace: '' };
+		}
+		t2.scholastic.MATHS.UT2 = { status: 'MEDICAL', marks: null, grace: '' };
+
+		const student = {
+			id: 's-ml',
+			name: 'ML Student',
+			class: 'VI',
+			section: 'A',
+			admissionNo: 55
+		};
+		const result = {
+			studentId: student.id,
+			terms: {
+				I_TERM: buildTermPayload(config, 'I_TERM', t1),
+				II_TERM: buildTermPayload(config, 'II_TERM', t2)
+			}
+		};
+		const { body } = render(StudentResultCard, {
+			props: {
+				student,
+				result,
+				mode: 'full',
+				theme: 'paper',
+				ranks: { terms: { I_TERM: 'II', II_TERM: 'I' }, overall: 'I' }
+			}
+		});
+		const gtValue = body.match(/data-testid="grand-total-value"[^>]*>\s*([^<]+)</)?.[1];
+		expect(gtValue?.trim()).toMatch(/\/1770$/);
+		expect(body).toContain('data-testid="term-result-I_TERM"');
+		const summaryStart = body.indexOf('data-testid="term-summary-table"');
+		const rankRow = body.slice(body.indexOf('>Rank<', summaryStart), summaryStart + 12000);
+		expect(rankRow).toContain('II');
+		expect(rankRow).toContain('I');
 	});
 });

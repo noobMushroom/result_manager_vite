@@ -14,6 +14,13 @@ export const CLASS_KEYS = [
 
 export const SECTIONS = ['A', 'B', 'C'];
 
+// Capitalizes the first letter of each word without lowercasing the rest of the name.
+export function capitalizeName(value) {
+	return String(value ?? '')
+		.trim()
+		.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+}
+
 export const CLASS_SORT_ORDER = [
 	'VIII',
 	'VII',
@@ -27,7 +34,6 @@ export const CLASS_SORT_ORDER = [
 	'LKG',
 	'NURSERY'
 ];
-
 
 function classRank(value) {
 	const rank = CLASS_SORT_ORDER.indexOf(

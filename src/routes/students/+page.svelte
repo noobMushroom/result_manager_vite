@@ -1,6 +1,12 @@
 <script>
 	import { resolve } from '$app/paths';
-	import { CLASS_KEYS, SECTIONS, sortClassKeys, sortStudents } from '#lib/utils/grade.js';
+	import {
+		CLASS_KEYS,
+		SECTIONS,
+		capitalizeName,
+		sortClassKeys,
+		sortStudents
+	} from '#lib/utils/grade.js';
 	import {
 		deleteStudent,
 		getStudents,
@@ -24,7 +30,6 @@
 		admissionNo: '',
 		motherName: '',
 		fatherName: '',
-		dob: '',
 		class: '',
 		section: 'None'
 	});
@@ -131,7 +136,6 @@
 			admissionNo: student.admissionNo ?? '',
 			motherName: student.motherName ?? '',
 			fatherName: student.fatherName ?? '',
-			dob: student.dob ?? '',
 			class: student.class ?? '',
 			section: student.section || 'None'
 		};
@@ -152,7 +156,12 @@
 		savingEdit = true;
 		actionError = '';
 		try {
-			const updates = { ...editForm };
+			const updates = {
+				...editForm,
+				name: capitalizeName(editForm.name),
+				motherName: capitalizeName(editForm.motherName),
+				fatherName: capitalizeName(editForm.fatherName)
+			};
 			const id = editingStudent.id;
 			await updateStudent(id, updates);
 			students = students.map((student) =>
@@ -215,18 +224,6 @@
 			.join('');
 	}
 
-	function formatDob(value) {
-		if (!value || typeof value !== 'string') return '—';
-		const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-		if (!match) return value;
-		const [, year, month, day] = match.map(Number);
-		return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
-
 	function formatCreatedAt(value) {
 		if (!value) return '—';
 		const date = typeof value.toDate === 'function' ? value.toDate() : new Date(value);
@@ -261,7 +258,7 @@
 	);
 
 	function isIncomplete(student) {
-		return ['admissionNo', 'motherName', 'fatherName', 'dob'].some(
+		return ['admissionNo', 'motherName', 'fatherName'].some(
 			(field) => !String(student?.[field] ?? '').trim()
 		);
 	}
@@ -721,14 +718,6 @@
 						<dl class="mt-5 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
 							<div class="rounded-xl bg-slate-800/40 px-3 py-2.5">
 								<dt class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-									Date of Birth
-								</dt>
-								<dd class="mt-1 truncate text-sm font-medium text-slate-100">
-									{formatDob(student.dob)}
-								</dd>
-							</div>
-							<div class="rounded-xl bg-slate-800/40 px-3 py-2.5">
-								<dt class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
 									Mother
 								</dt>
 								<dd
@@ -890,15 +879,6 @@
 							bind:value={editForm.admissionNo}
 							class={fieldClass}
 						/>
-					</div>
-					<div>
-						<label
-							for="edit-dob"
-							class="mb-1.5 block text-xs font-medium tracking-wider text-slate-400 uppercase"
-						>
-							Date of Birth
-						</label>
-						<input id="edit-dob" type="date" bind:value={editForm.dob} class={fieldClass} />
 					</div>
 					<div>
 						<label

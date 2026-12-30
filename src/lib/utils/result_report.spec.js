@@ -39,7 +39,7 @@ function entriesFrom(config, termsMap) {
 }
 
 describe('per-term summary & result model', () => {
-	it('computes term percentage and carries per-term result/rank/attendance/remark', () => {
+	it('computes term percentage and carries per-term result/rank/remark, with annual-only attendance', () => {
 		const config = getClassResultConfig('NURSERY');
 		const term = fillKgTerm(
 			config,
@@ -64,7 +64,7 @@ describe('per-term summary & result model', () => {
 		expect(model.summary).toEqual({
 			result: 'PASS',
 			rank: 'IV',
-			attendance: '182/204',
+			attendance: '', // HALFYR is not the Annual term
 			remark: 'Excellent, keep it up'
 		});
 	});
@@ -99,7 +99,7 @@ describe('per-term summary & result model', () => {
 
 	it('builds Firestore payload summary strings (or null when cleared) and merges them back', () => {
 		const config = getClassResultConfig('LKG');
-		const draft = createTermDraft(config, 'I_TERM');
+		const draft = createTermDraft(config, 'ANN');
 		expect(draft.remark).toBe('');
 		expect(draft.result).toBe('');
 		expect(draft.rank).toBe('');
@@ -109,20 +109,26 @@ describe('per-term summary & result model', () => {
 		draft.result = 'PASS';
 		draft.rank = 'III';
 		draft.attendance = '171/204';
-		const payload = buildTermPayload(config, 'I_TERM', draft);
+		const payload = buildTermPayload(config, 'ANN', draft);
 		expect(payload.remark).toBe('Good, can do better');
 		expect(payload.result).toBe('PASS');
 		expect(payload.rank).toBe('III');
 		expect(payload.attendance).toBe('171/204');
 
 		draft.remark = '   ';
-		const cleared = buildTermPayload(config, 'I_TERM', draft);
+		const cleared = buildTermPayload(config, 'ANN', draft);
 		expect(cleared.remark).toBeNull();
 		expect(cleared.result).toBe('PASS');
 
-		const merged = mergeTermDraft(config, 'I_TERM', payload);
+		const merged = mergeTermDraft(config, 'ANN', payload);
 		expect(merged.remark).toBe('Good, can do better');
 		expect(merged.attendance).toBe('171/204');
+
+		const nonAnnual = buildTermPayload(config, 'I_TERM', {
+			...draft,
+			attendance: '171/204'
+		});
+		expect(nonAnnual.attendance).toBeNull();
 	});
 
 	it('treats remark-only edits as unsaved term differences when merging drafts', () => {
@@ -274,6 +280,39 @@ describe('cross-term grand totals (per subject & overall)', () => {
 		// PT is graded only in HALFYREX (A) and ANNEX (B): midpoint is B+
 		expect(gt.bySubject.PT.grade).toBe('B+');
 	});
+
+	it('class VI: ML in UT2 reduces subject total to 70/70, grand per-subject to 170 and final total to 1770', () => {
+		const config = getClassResultConfig('VI');
+		const t1 = createTermDraft(config, 'I_TERM');
+		const t2 = createTermDraft(config, 'II_TERM');
+		const marksSubjects = Object.keys(t1.scholastic).filter(
+			(sub) => sub !== 'DRAW' && sub !== 'PT'
+		);
+		for (const sub of marksSubjects) {
+			t1.scholastic[sub].UT1 = { status: 'NORMAL', marks: 28, grace: '' };
+			t1.scholastic[sub].HALFYREX = { status: 'NORMAL', marks: 65, grace: '' };
+			t2.scholastic[sub].UT2 = { status: 'NORMAL', marks: 26, grace: '' };
+			t2.scholastic[sub].ANNEX = { status: 'NORMAL', marks: 65, grace: '' };
+		}
+		t2.scholastic.MATHS.UT2 = { status: 'MEDICAL', marks: null, grace: '' };
+
+		const entries = entriesFrom(config, { I_TERM: t1, II_TERM: t2 });
+		const t2Model = entries[1].model;
+		const maths = t2Model.rows.find((r) => r.id === 'MATHS');
+		expect(maths.total.max).toBe(70);
+		expect(maths.cells.find((c) => c.examId === 'UT2').text).toBe('ML');
+		expect(t2Model.termTotal.max).toBe(870); // 8 * 100 + 70
+		expect(t2Model.termTotal.examTotals.find((e) => e.examId === 'UT2').effectiveMax).toBe(240);
+
+		const gt = buildGrandTotals(entries);
+		expect(gt.fullMax).toBe(1770); // 1800 - 30
+		expect(gt.bySubject.MATHS.max).toBe(170); // 100 + 70
+		expect(gt.marksSum).toBe(9 * (28 + 65 + 26 + 65) - 26);
+		expect(gt.percentageLabel).toBe(((gt.marksSum / 1770) * 100).toFixed(2));
+
+		const report = buildYearProgressReport(config, entries);
+		expect(report.overall.max).toBe(1770);
+	});
 });
 
 describe('co-scholastic & progress helpers', () => {
@@ -335,10 +374,10 @@ describe('co-scholastic & progress helpers', () => {
 			rank: 'I',
 			marksLabel: '150/150'
 		});
-		// Overall earned 290 out of 300 in entered terms (not full-year max).
+		// Overall percentage is out of the full-year max (600 for LKG), minus any ML exclusions.
 		expect(report.overall.value).toBe(290);
-		expect(report.overall.max).toBe(300);
-		expect(report.overall.percentLabel).toBe('96.67%');
+		expect(report.overall.max).toBe(600);
+		expect(report.overall.percentLabel).toBe('48.33%');
 
 		const c = report.chart;
 		expect(c.milestones).toHaveLength(4);

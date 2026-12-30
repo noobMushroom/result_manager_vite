@@ -22,10 +22,12 @@
 		getTermsForClass,
 		getTermWarnings,
 		hasNumericValue,
+		isAnnualTerm,
 		mergeResultDraftSources,
 		mergeTermDraft,
 		toIsoTimestamp
 	} from '#lib/utils/result_config.js';
+	import { buildTermReportModel } from '#lib/utils/result_summary.js';
 	import { loadStoredDraft, saveStoredDraft } from '#lib/utils/result_draft.js';
 	import { currentUser } from '#lib/firebase/auth_store.js';
 	import {
@@ -34,7 +36,7 @@
 		saveStudentResultTerms
 	} from '#lib/firebase/results.js';
 
-	let { student } = $props();
+	let { student, ranks = null } = $props();
 
 	const fieldSelect =
 		'w-full appearance-none rounded-lg border bg-slate-800/90 px-2.5 py-1.5 text-xs font-semibold text-slate-100 shadow-inner shadow-black/20 outline-none transition focus:border-fuchsia-400/70 focus:ring-2 focus:ring-fuchsia-500/25';
@@ -95,28 +97,17 @@
 	const RESULT_SUGGESTIONS = ['PASS', 'PROMOTED'];
 
 	let termMarksPreview = $derived.by(() => {
-		let sum = 0;
-		let max = 0;
-		let count = 0;
 		if (!activeTermDraft || !config) {
 			return { sum: 0, max: 0, count: 0, percentLabel: '' };
 		}
-		for (const subject of marksSubjects) {
-			max += termMax;
-			for (const exam of exams) {
-				const cell = activeTermDraft.scholastic?.[subject.id]?.[exam.id];
-				if (!cell || (cell.status ?? 'NORMAL') !== 'NORMAL') continue;
-				if (hasNumericValue(cell.marks)) {
-					sum += Number(cell.marks);
-					count += 1;
-				}
-			}
-		}
+		const model = buildTermReportModel(config, selectedTerm, activeTermDraft);
+		const tt = model.termTotal;
+		const count = model.rows.filter((r) => r.type === 'MARKS' && r.total.value !== null).length;
 		return {
-			sum,
-			max,
+			sum: tt.value ?? 0,
+			max: tt.max ?? 0,
 			count,
-			percentLabel: count > 0 && max > 0 ? ((sum / max) * 100).toFixed(2) : ''
+			percentLabel: tt.percentageLabel
 		};
 	});
 
@@ -1063,17 +1054,20 @@
 			{/if}
 
 			<div class="overflow-x-auto">
-				<table class="w-full min-w-[560px] border-collapse text-left">
+				<table class="w-full min-w-[470px] border-collapse text-left sm:min-w-[560px]">
 					<thead>
 						<tr class="border-b border-white/10 bg-slate-950/50">
 							<th
 								scope="col"
-								class="sticky left-0 z-10 min-w-[180px] bg-slate-950 px-4 py-3 text-xs font-semibold tracking-wider text-slate-300 uppercase"
+								class="sticky left-0 z-10 min-w-[108px] bg-slate-950 px-2 py-2.5 text-[11px] font-semibold tracking-wider text-slate-300 uppercase sm:min-w-[180px] sm:px-4 sm:py-3 sm:text-xs"
 							>
 								Subject
 							</th>
 							{#each exams as exam (exam.id)}
-								<th scope="col" class="min-w-[128px] px-2 py-3 text-center align-top">
+								<th
+									scope="col"
+									class="min-w-[110px] px-1.5 py-2.5 text-center align-top sm:min-w-[128px] sm:px-2 sm:py-3"
+								>
 									<div class="text-xs font-bold tracking-wide text-white">{exam.name}</div>
 									<div class="mt-1 text-[11px] font-semibold text-cyan-300">
 										Max {exam.maxMarks}
@@ -1114,10 +1108,12 @@
 							<tr class="transition hover:bg-white/[0.02]">
 								<th
 									scope="row"
-									class="sticky left-0 z-10 bg-slate-900 px-4 py-3 text-left align-middle"
+									class="sticky left-0 z-10 bg-slate-900 px-2 py-2.5 text-left align-middle sm:px-4 sm:py-3"
 								>
 									<div class="flex items-center gap-1.5">
-										<span class="text-xs font-semibold text-slate-100">{subject.name}</span>
+										<span class="text-[11px] font-semibold text-slate-100 sm:text-xs">
+											{subject.name}
+										</span>
 										{#if subject.type === 'GRADE'}
 											<span
 												class="rounded bg-fuchsia-500/15 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200"
@@ -1239,8 +1235,8 @@
 					</span>
 				</div>
 				<p class="mt-1 text-xs text-slate-400">
-					Each term has its own Result, Percentage, Remark, Rank and Attendance on the report card —
-					just like the original result sheet. Saved together with {currentTermMeta?.name} marks.
+					Each term has its own Result, Percentage, Remark and auto-calculated class Rank.
+					Attendance is recorded only in the Annual term.
 				</p>
 			</div>
 
@@ -1326,29 +1322,23 @@
 						</p>
 					</div>
 
-					<!-- Rank -->
+					<!-- Rank (auto-calculated per class & section) -->
 					<div class="rounded-xl border border-white/10 bg-slate-950/35 p-3.5">
-						<label
-							for="term-rank"
-							class="block text-[11px] font-semibold tracking-wider text-slate-300 uppercase"
+						<p class="text-[11px] font-semibold tracking-wider text-slate-300 uppercase">Rank</p>
+						<p
+							class="mt-2 rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-sm font-bold text-cyan-100"
+							data-testid="term-rank-preview"
 						>
-							Rank
-						</label>
-						<input
-							id="term-rank"
-							type="text"
-							data-testid="term-rank-input"
-							bind:value={draft.terms[selectedTerm].rank}
-							placeholder="e.g. IV"
-							maxlength="16"
-							class="mt-2 w-full rounded-lg border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-sm font-semibold text-white outline-none placeholder:text-slate-500 focus:border-cyan-400/70"
-						/>
+							{ranks?.terms?.[selectedTerm] || '—'}
+						</p>
 						<p class="mt-2 text-[10px] text-slate-400">
-							Shown in this term's Rank row (e.g. IV, X).
+							Auto rank in class &amp; section ({family === REPORT_FORMATS.KG.id
+								? 'top 10: I–X'
+								: 'top 5: I–V'}).
 						</p>
 					</div>
 
-					<!-- Attendance -->
+					<!-- Attendance (Annual term only) -->
 					<div class="rounded-xl border border-white/10 bg-slate-950/35 p-3.5">
 						<label
 							for="term-attendance"
@@ -1361,11 +1351,16 @@
 							type="text"
 							data-testid="term-attendance-input"
 							bind:value={draft.terms[selectedTerm].attendance}
+							disabled={!isAnnualTerm(config, selectedTerm)}
 							placeholder="e.g. 182/204"
 							maxlength="20"
-							class="mt-2 w-full rounded-lg border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-sm font-semibold text-white outline-none placeholder:text-slate-500 focus:border-cyan-400/70"
+							class="mt-2 w-full rounded-lg border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-sm font-semibold text-white outline-none placeholder:text-slate-500 focus:border-cyan-400/70 disabled:cursor-not-allowed disabled:opacity-40"
 						/>
-						<p class="mt-2 text-[10px] text-slate-400">Days present / total working days.</p>
+						<p class="mt-2 text-[10px] text-slate-400">
+							{isAnnualTerm(config, selectedTerm)
+								? 'Days present / total working days.'
+								: 'Only entered for the Annual term.'}
+						</p>
 					</div>
 				</div>
 			</div>
